@@ -30,11 +30,22 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npx remotion browser ensure
+      - run: node scripts/gen-sfx.mjs
       - if: inputs.mode == 'video'
-        run: npx remotion render src/index.ts ${{ inputs.comp }} out/video.mp4 --scale=${{ inputs.scale }}
+        run: npx remotion render src/index.ts ${{ inputs.comp }} out/raw.mp4 --scale=${{ inputs.scale }}
+      - if: inputs.mode == 'video'
+        run: |
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          ffmpeg -y -i out/raw.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=11 -c:v copy -c:a aac -b:a 192k out/video.mp4
       - if: inputs.mode == 'still'
         run: npx remotion still src/index.ts ${{ inputs.comp }} out/frame.png --frame=${{ inputs.frame }} --scale=${{ inputs.scale }}
-      - uses: actions/upload-artifact@v4
+      - if: inputs.mode == 'video'
+        uses: actions/upload-artifact@v4
         with:
           name: out
-          path: out/
+          path: out/video.mp4
+      - if: inputs.mode == 'still'
+        uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: out/frame.png
