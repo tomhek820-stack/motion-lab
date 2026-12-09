@@ -20,3 +20,9 @@
 - الشخصية: يدوية بشرية بارتعاش وأخطاء. الألوان: ورق F8F6F1 + حبر 1A1A1A/5A5A5A + أحمر D72638 + أزرق 3B5998 + رمادي 8B8B8B.
 - الفيزياء: Trim Paths، ارتعاش يد، بقع حبر، قلب صفحة. الانتقالات: قلب صفحة، مسح، خط مستمر.
 - الخط: Noto Sans Arabic (monospace). يختلف عن 001/002/003 في 6 محاور.
+
+## 005 — One-Take Shape Morph (45s @ 60fps)
+- الشخصية: هندسية نظيفة، تحول متصل. الألوان: 0D111C/0A0E1A + سماوي 22D3EE + كهرماني FBBF24 + أبيض F8FAFC + خافت 3B4A63.
+- الحركة: Trim Paths، Bezier curve draw، Collapse-to-logo، Anchor Continuity (نقطة سماوية ثابتة).
+- الانتقالات: Match-cut عبر عنصر مركزي، Morph، Stretch، Collapse.
+- الخط: Tajawal 800/500. مدة 2700 إطار (45s @60fps).

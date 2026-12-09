@@ -27,3 +27,8 @@ wav('stamp', 0.4, (t) => (Math.sin(2 * Math.PI * (75 + 30 * Math.exp(-t * 20)) *
 console.log('sfx ready');
 wav('erase', 0.4, (t) => (rnd() * 2 - 1) * 0.35 * Math.sin(Math.PI * t / 0.4) * (0.4 + 0.6 * Math.sin(2 * Math.PI * 120 * t)));
 wav('page', 0.4, (t) => ((rnd() * 2 - 1) * 0.5 + Math.sin(2 * Math.PI * 400 * t) * 0.3) * Math.exp(-t * 15));
+wav('dot', 0.1, (t) => (Math.sin(2 * Math.PI * 1200 * t) * 0.5 + Math.sin(2 * Math.PI * 1760 * t) * 0.3) * Math.exp(-t * 40));
+wav('tick', 0.08, (t) => ((rnd() * 2 - 1) * 0.4 + Math.sin(2 * Math.PI * 2400 * t) * 0.5) * Math.exp(-t * 80));
+wav('pop', 0.18, (t) => (Math.sin(2 * Math.PI * (400 - 120 * t * 5) * t) * 0.7 + (rnd() * 2 - 1) * 0.2) * Math.exp(-t * 18));
+wav('subbass', 0.8, (t) => Math.sin(2 * Math.PI * 55 * t) * 0.9 * Math.exp(-t * 3) * Math.min(1, t * 30));
+wav('scan', 0.8, (t) => Math.sin(2 * Math.PI * (800 + 400 * t) * t) * 0.3 * Math.sin(Math.PI * t / 0.8));
