@@ -25,3 +25,5 @@ wav('snap', 0.12, (t) => ((rnd() * 2 - 1) * 0.6 + Math.sin(2 * Math.PI * 1800 * 
 wav('flood', 1.4, (t) => {const p = t / 1.4; return (rnd() * 2 - 1) * 0.45 * Math.sin(Math.PI * p) ** 1.5 * (0.4 + 0.6 * p);});
 wav('stamp', 0.4, (t) => (Math.sin(2 * Math.PI * (75 + 30 * Math.exp(-t * 20)) * t) * 0.85 + (rnd() * 2 - 1) * 0.3 * Math.exp(-t * 25)) * Math.exp(-t * 9));
 console.log('sfx ready');
+wav('erase', 0.4, (t) => (rnd() * 2 - 1) * 0.35 * Math.sin(Math.PI * t / 0.4) * (0.4 + 0.6 * Math.sin(2 * Math.PI * 120 * t)));
+wav('page', 0.4, (t) => ((rnd() * 2 - 1) * 0.5 + Math.sin(2 * Math.PI * 400 * t) * 0.3) * Math.exp(-t * 15));
