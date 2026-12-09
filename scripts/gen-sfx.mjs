@@ -20,4 +20,8 @@ wav('hit', 0.5, (t) => (Math.sin(2 * Math.PI * (60 + 40 * Math.exp(-t * 18)) * t
 wav('whoosh', 0.7, (t) => (rnd() * 2 - 1) * Math.sin(Math.PI * t / 0.7) ** 2 * 0.5 * (0.5 + 0.5 * Math.sin(2 * Math.PI * (300 + 900 * t / 0.7) * t)));
 wav('riser', 1.6, (t) => {const p = t / 1.6; return (Math.sin(2 * Math.PI * (180 + 540 * p * p) * t) * 0.35 + (rnd() * 2 - 1) * 0.25 * p) * Math.min(1, p * 3) * (0.3 + 0.7 * p);});
 wav('chime', 0.9, (t) => (Math.sin(2 * Math.PI * 880 * t) * 0.5 + Math.sin(2 * Math.PI * 1320 * t) * 0.3 + Math.sin(2 * Math.PI * 1760 * t) * 0.2) * Math.exp(-t * 5));
+wav('pen', 0.35, (t) => (rnd() * 2 - 1) * 0.4 * Math.exp(-t * 6) * (0.5 + 0.5 * Math.sin(2 * Math.PI * 28 * t)));
+wav('snap', 0.12, (t) => ((rnd() * 2 - 1) * 0.6 + Math.sin(2 * Math.PI * 1800 * t) * 0.4) * Math.exp(-t * 45));
+wav('flood', 1.4, (t) => {const p = t / 1.4; return (rnd() * 2 - 1) * 0.45 * Math.sin(Math.PI * p) ** 1.5 * (0.4 + 0.6 * p);});
+wav('stamp', 0.4, (t) => (Math.sin(2 * Math.PI * (75 + 30 * Math.exp(-t * 20)) * t) * 0.85 + (rnd() * 2 - 1) * 0.3 * Math.exp(-t * 25)) * Math.exp(-t * 9));
 console.log('sfx ready');
