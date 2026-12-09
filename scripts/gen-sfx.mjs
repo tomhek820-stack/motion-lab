@@ -32,3 +32,4 @@ wav('tick', 0.08, (t) => ((rnd() * 2 - 1) * 0.4 + Math.sin(2 * Math.PI * 2400 * 
 wav('pop', 0.18, (t) => (Math.sin(2 * Math.PI * (400 - 120 * t * 5) * t) * 0.7 + (rnd() * 2 - 1) * 0.2) * Math.exp(-t * 18));
 wav('subbass', 0.8, (t) => Math.sin(2 * Math.PI * 55 * t) * 0.9 * Math.exp(-t * 3) * Math.min(1, t * 30));
 wav('scan', 0.8, (t) => Math.sin(2 * Math.PI * (800 + 400 * t) * t) * 0.3 * Math.sin(Math.PI * t / 0.8));
+wav('card', 0.3, (t) => (rnd() * 2 - 1) * 0.3 * Math.sin(Math.PI * t / 0.3) * (0.5 + 0.5 * Math.sin(2 * Math.PI * 600 * t)));
