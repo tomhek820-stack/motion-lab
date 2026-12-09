@@ -20,6 +20,22 @@ const sprite = (color: string) => {
   return c;
 };
 
+const makeGrain = () => {
+  const c = document.createElement('canvas');
+  c.width = 160; c.height = 160;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(160, 160);
+  for (let i = 0; i < 160 * 160; i++) {
+    const v = random(`gv${i}`) > 0.5 ? 255 : 0;
+    img.data[i * 4] = v;
+    img.data[i * 4 + 1] = v;
+    img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = Math.floor(random(`ga${i}`) * 46);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+};
+
 const Word: React.FC<{text: string; delay: number}> = ({text, delay}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -41,6 +57,7 @@ export const EngineScene: React.FC = () => {
   }, [fontHandle]);
   const parts = useMemo(() => makeParticles(N, width, height), [width, height]);
   const sprites = useMemo(() => [sprite(CYAN), sprite(VIOLET), sprite(WHITE)], []);
+  const grain = useMemo(() => makeGrain(), []);
 
   useLayoutEffect(() => {
     const ctx = ref.current?.getContext('2d');
@@ -76,7 +93,7 @@ export const EngineScene: React.FC = () => {
         for (let k = 0; k < 3; k++) {
           const age = frame - (35 + k * 55);
           if (age > 0 && age < 45) {
-            const g = Math.exp(-((dE - age * 17) ** 2) / 3200) * (1 - age / 45) * 30;
+            const g = Math.exp(-((dE - age * 24) ** 2) / 3200) * (1 - age / 45) * 30;
             x += (dx / d) * g;
             y += (dy / d) * g;
           }
@@ -111,17 +128,22 @@ export const EngineScene: React.FC = () => {
       ctx.lineWidth = 7 - r * 1.5;
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * 0.42, 0, rot, rot + trim * Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(248,250,252,0.7)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * 0.42, 0, rot + Math.PI * 1.15, rot + Math.PI * 1.35); ctx.stroke();
+      ctx.strokeStyle = 'rgba(248,250,252,0.95)';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * 0.42, 0, Math.PI * 1.12, Math.PI * 1.34); ctx.stroke();
     }
     ctx.globalCompositeOperation = 'lighter';
     for (let k = 0; k < 3; k++) {
       const age = frame - (35 + k * 55);
       if (age > 0 && age < 45) {
-        ctx.strokeStyle = `rgba(34,211,238,${0.35 * (1 - age / 45)})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(cx, cy, age * 17, age * 17 * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+        const wr = age * 24;
+        const fade = 1 - age / 45;
+        ctx.strokeStyle = `rgba(34,211,238,${0.16 * fade})`;
+        ctx.lineWidth = 18;
+        ctx.beginPath(); ctx.ellipse(cx, cy, wr, wr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `rgba(34,211,238,${0.7 * fade})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.ellipse(cx, cy, wr, wr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
       }
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -130,7 +152,16 @@ export const EngineScene: React.FC = () => {
     vg.addColorStop(1, 'rgba(0,0,0,0.55)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, width, height);
-  }, [frame, parts, sprites, width, height]);
+    const pat = ctx.createPattern(grain, 'repeat');
+    if (pat) {
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      ctx.translate((frame * 13) % 160, (frame * 7) % 160);
+      ctx.fillStyle = pat;
+      ctx.fillRect(-160, -160, width + 320, height + 320);
+      ctx.restore();
+    }
+  }, [frame, parts, sprites, grain, width, height]);
 
   const outro = interpolate(frame, [durationInFrames - 10, durationInFrames - 1], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   return (
