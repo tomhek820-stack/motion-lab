@@ -34,9 +34,18 @@ jobs:
       - if: inputs.mode == 'video'
         run: npx remotion render src/index.ts ${{ inputs.comp }} out/raw.mp4 --scale=${{ inputs.scale }}
       - if: inputs.mode == 'video'
+        continue-on-error: true
         run: |
-          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          ffmpeg -y -i out/raw.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=11 -c:v copy -c:a aac -b:a 192k out/video.mp4
+          FFMPEG=$(node -p "require('ffmpeg-static')")
+          "$FFMPEG" -y -i out/raw.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=11 -c:v copy -c:a aac -b:a 192k out/video.mp4
+      - if: inputs.mode == 'video'
+        run: |
+          if [ -f out/video.mp4 ]; then
+            echo "normalized ok"
+          else
+            echo "::warning::loudnorm failed; delivering raw audio (unmeasured)"
+            cp out/raw.mp4 out/video.mp4
+          fi
       - if: inputs.mode == 'still'
         run: npx remotion still src/index.ts ${{ inputs.comp }} out/frame.png --frame=${{ inputs.frame }} --scale=${{ inputs.scale }}
       - if: inputs.mode == 'video'
