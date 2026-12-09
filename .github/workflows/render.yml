@@ -2,6 +2,16 @@ name: Render
 on:
   workflow_dispatch:
     inputs:
+      comp:
+        type: string
+        default: Main
+      mode:
+        type: choice
+        options: [video, still]
+        default: video
+      frame:
+        type: string
+        default: '110'
       scale:
         type: choice
         options: ['0.5', '1']
@@ -20,8 +30,11 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npx remotion browser ensure
-      - run: npx remotion render src/index.ts Main out/video.mp4 --scale=${{ inputs.scale }}
+      - if: inputs.mode == 'video'
+        run: npx remotion render src/index.ts ${{ inputs.comp }} out/video.mp4 --scale=${{ inputs.scale }}
+      - if: inputs.mode == 'still'
+        run: npx remotion still src/index.ts ${{ inputs.comp }} out/frame.png --frame=${{ inputs.frame }} --scale=${{ inputs.scale }}
       - uses: actions/upload-artifact@v4
         with:
-          name: video
-          path: out/video.mp4
+          name: out
+          path: out/
