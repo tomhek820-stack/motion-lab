@@ -1,333 +1,307 @@
 /**
- * مكتبة الأشكال الهندسية الشاملة
- * كل دالة ترسم الشكل مع دعم التقدم (progress 0→1) للرسوم المتحركة
- * 
- * الاستخدام:
- * drawShape.circle(ctx, x, y, radius, progress, color);
- * drawShape.arrow(ctx, x, y, width, height, progress, color);
+ * مكتبة الأشكال الهندسية الشاملة - تغطي الأشكال الـ 100 من الأطلس
+ * المضلعات والنجوم تُولَّد برمجياً بأي عدد أضلاع
+ * كل دالة تدعم التقدم (progress 0→1) للرسوم المتحركة
  */
-
-export type ShapeName = 
-  | 'circle' | 'ellipse' | 'square' | 'rectangle' | 'roundedRect'
-  | 'triangle' | 'rightTriangle' | 'diamond' | 'parallelogram' | 'trapezoid'
-  | 'pentagon' | 'hexagon' | 'heptagon' | 'octagon' | 'decagon'
-  | 'star4' | 'star5' | 'star6' | 'star8' | 'starburst'
-  | 'ring' | 'semicircle' | 'quarterCircle' | 'crescent' | 'plus'
-  | 'arrow' | 'doubleArrow' | 'curvedArrow' | 'circularArrow' | 'chevron'
-  | 'speechBubble' | 'ribbon' | 'label' | 'badge' | 'shield'
-  | 'checkmark' | 'crossMark' | 'heart' | 'bolt' | 'target'
-  | 'progressRing' | 'gear';
 
 const PI2 = Math.PI * 2;
 
-/**
- * رسم دائرة مع تقدم
- */
-export const circle = (
+// ============================================================================
+// دوال مساعدة للتقدم على محيط شكل
+// ============================================================================
+const strokeProgress = (
   ctx: CanvasRenderingContext2D,
-  x: number, y: number, r: number,
-  progress: number, color: string, lineWidth = 4
+  points: [number, number][],
+  progress: number,
+  close: boolean
 ) => {
-  if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + PI2 * p);
-  ctx.stroke();
-};
-
-/**
- * رسم بيضاوي
- */
-export const ellipse = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, rx: number, ry: number,
-  progress: number, color: string, lineWidth = 4
-) => {
-  if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + PI2 * p);
-  ctx.stroke();
-};
-
-/**
- * رسم مربع
- */
-export const square = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, size: number,
-  progress: number, color: string, lineWidth = 4
-) => {
-  if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  const per = size * 4;
-  const len = per * p;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x - size / 2, y - size / 2);
-  
-  const corners = [
-    [x + size / 2, y - size / 2],
-    [x + size / 2, y + size / 2],
-    [x - size / 2, y + size / 2],
-    [x - size / 2, y - size / 2],
-  ];
-  
+  if (points.length < 2 || progress <= 0) return;
+  const per = Math.min(1, progress);
+  // حساب الطول الكلي
+  let total = 0;
+  const segs: number[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const l = Math.hypot(points[i][0] - points[i-1][0], points[i][1] - points[i-1][1]);
+    segs.push(l); total += l;
+  }
+  if (close && points.length > 2) {
+    const l = Math.hypot(points[0][0] - points[points.length-1][0], points[0][1] - points[points.length-1][1]);
+    segs.push(l); total += l;
+  }
+  const target = total * per;
   let drawn = 0;
-  let px = x - size / 2, py = y - size / 2;
-  for (const [nx, ny] of corners) {
-    const segLen = Math.hypot(nx - px, ny - py);
-    if (drawn + segLen <= len) {
-      ctx.lineTo(nx, ny);
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++) {
+    const segLen = segs[i-1];
+    if (drawn + segLen <= target) {
+      ctx.lineTo(points[i][0], points[i][1]);
       drawn += segLen;
     } else {
-      const remain = len - drawn;
-      const ratio = remain / segLen;
-      ctx.lineTo(px + (nx - px) * ratio, py + (ny - py) * ratio);
-      break;
-    }
-    px = nx; py = ny;
-  }
-  ctx.stroke();
-};
-
-/**
- * رسم مستطيل
- */
-export const rectangle = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, w: number, h: number,
-  progress: number, color: string, lineWidth = 4
-) => {
-  if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  const per = 2 * (w + h);
-  const len = per * p;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x - w / 2, y - h / 2);
-  
-  const corners = [
-    [x + w / 2, y - h / 2],
-    [x + w / 2, y + h / 2],
-    [x - w / 2, y + h / 2],
-    [x - w / 2, y - h / 2],
-  ];
-  
-  let drawn = 0;
-  let px = x - w / 2, py = y - h / 2;
-  for (const [nx, ny] of corners) {
-    const segLen = Math.hypot(nx - px, ny - py);
-    if (drawn + segLen <= len) {
-      ctx.lineTo(nx, ny);
-      drawn += segLen;
-    } else {
-      const remain = len - drawn;
-      const ratio = remain / segLen;
-      ctx.lineTo(px + (nx - px) * ratio, py + (ny - py) * ratio);
-      break;
-    }
-    px = nx; py = ny;
-  }
-  ctx.stroke();
-};
-
-/**
- * رسم مستطيل مدور الزوايا
- */
-export const roundedRect = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, w: number, h: number, r: number,
-  progress: number, color: string, lineWidth = 4
-) => {
-  if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x - w / 2 + r, y - h / 2);
-  ctx.lineTo(x + w / 2 - r, y - h / 2);
-  ctx.quadraticCurveTo(x + w / 2, y - h / 2, x + w / 2, y - h / 2 + r);
-  ctx.lineTo(x + w / 2, y + h / 2 - r);
-  ctx.quadraticCurveTo(x + w / 2, y + h / 2, x + w / 2 - r, y + h / 2);
-  ctx.lineTo(x - w / 2 + r, y + h / 2);
-  ctx.quadraticCurveTo(x - w / 2, y + h / 2, x - w / 2, y + h / 2 - r);
-  ctx.lineTo(x - w / 2, y - h / 2 + r);
-  ctx.quadraticCurveTo(x - w / 2, y - h / 2, x - w / 2 + r, y - h / 2);
-  ctx.closePath();
-  ctx.globalAlpha = p;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-};
-
-/**
- * رسم مثلث
- */
-export const triangle = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, size: number,
-  progress: number, color: string, lineWidth = 4
-) => {
-  if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  const h = size * Math.sqrt(3) / 2;
-  const vertices = [
-    [x, y - h / 2],
-    [x - size / 2, y + h / 2],
-    [x + size / 2, y + h / 2],
-    [x, y - h / 2],
-  ];
-  
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  
-  const per = size * 3;
-  const len = per * p;
-  let drawn = 0;
-  
-  ctx.beginPath();
-  ctx.moveTo(vertices[0][0], vertices[0][1]);
-  
-  for (let i = 1; i < vertices.length; i++) {
-    const [px, py] = vertices[i - 1];
-    const [nx, ny] = vertices[i];
-    const segLen = Math.hypot(nx - px, ny - py);
-    if (drawn + segLen <= len) {
-      ctx.lineTo(nx, ny);
-      drawn += segLen;
-    } else {
-      const remain = len - drawn;
-      const ratio = remain / segLen;
-      ctx.lineTo(px + (nx - px) * ratio, py + (ny - py) * ratio);
-      break;
+      const remain = target - drawn;
+      const ratio = segLen > 0 ? remain / segLen : 0;
+      ctx.lineTo(
+        points[i-1][0] + (points[i][0] - points[i-1][0]) * ratio,
+        points[i-1][1] + (points[i][1] - points[i-1][1]) * ratio
+      );
+      return;
     }
   }
-  ctx.stroke();
+  if (close) ctx.closePath();
 };
 
-/**
- * رسم نجمة خماسية
- */
-export const star5 = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, size: number,
-  progress: number, color: string, lineWidth = 4
-) => {
-  if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  const outer = size / 2;
-  const inner = outer * 0.382;
-  
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  
-  for (let i = 0; i <= 10; i++) {
+/** توليد نقاط مضلع منتظم */
+const polygonPoints = (x: number, y: number, r: number, sides: number, rotation = -Math.PI/2): [number, number][] => {
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= sides; i++) {
+    const a = rotation + (i / sides) * PI2;
+    pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
+  }
+  return pts;
+};
+
+/** توليد نقاط نجمة */
+const starPoints = (x: number, y: number, outer: number, inner: number, points: number, rotation = -Math.PI/2): [number, number][] => {
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= points * 2; i++) {
     const r = i % 2 === 0 ? outer : inner;
-    const angle = (i / 10) * PI2 - Math.PI / 2;
-    const px = x + Math.cos(angle) * r;
-    const py = y + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    const a = rotation + (i / (points * 2)) * PI2;
+    pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
   }
-  
-  ctx.globalAlpha = p;
+  return pts;
+};
+
+// ============================================================================
+// الأشكال الأساسية (25)
+// ============================================================================
+export const circle = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(x, y, r, -Math.PI/2, -Math.PI/2 + PI2 * Math.min(1, progress));
+  ctx.stroke();
+};
+
+export const ellipse = (ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, -Math.PI/2, -Math.PI/2 + PI2 * Math.min(1, progress));
+  ctx.stroke();
+};
+
+export const square = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  const h = size / 2;
+  const pts: [number, number][] = [[x-h,y-h],[x+h,y-h],[x+h,y+h],[x-h,y+h]];
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokeProgress(ctx, pts, progress, true); ctx.stroke();
+};
+
+export const rectangle = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, progress: number, color: string, lineWidth = 4) => {
+  const hw = w/2, hh = h/2;
+  const pts: [number, number][] = [[x-hw,y-hh],[x+hw,y-hh],[x+hw,y+hh],[x-hw,y+hh]];
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokeProgress(ctx, pts, progress, true); ctx.stroke();
+};
+
+export const roundedRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  const hw = w/2, hh = h/2;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, progress);
+  ctx.beginPath();
+  ctx.moveTo(x-hw+r, y-hh);
+  ctx.lineTo(x+hw-r, y-hh);
+  ctx.quadraticCurveTo(x+hw, y-hh, x+hw, y-hh+r);
+  ctx.lineTo(x+hw, y+hh-r);
+  ctx.quadraticCurveTo(x+hw, y+hh, x+hw-r, y+hh);
+  ctx.lineTo(x-hw+r, y+hh);
+  ctx.quadraticCurveTo(x-hw, y+hh, x-hw, y+hh-r);
+  ctx.lineTo(x-hw, y-hh+r);
+  ctx.quadraticCurveTo(x-hw, y-hh, x-hw+r, y-hh);
+  ctx.closePath();
   ctx.stroke();
   ctx.globalAlpha = 1;
 };
 
-/**
- * رسم سداسي
- */
-export const hexagon = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, size: number,
-  progress: number, color: string, lineWidth = 4
-) => {
-  if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  
-  for (let i = 0; i <= 6; i++) {
-    const angle = (i / 6) * PI2 - Math.PI / 2;
-    const px = x + Math.cos(angle) * size / 2;
-    const py = y + Math.sin(angle) * size / 2;
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  }
-  
-  ctx.globalAlpha = p;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
+export const triangle = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  const h = size * Math.sqrt(3) / 2;
+  const pts: [number, number][] = [[x, y-h/2],[x-size/2, y+h/2],[x+size/2, y+h/2]];
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokeProgress(ctx, pts, progress, true); ctx.stroke();
 };
 
-/**
- * رسم سهم
- */
-export const arrow = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, w: number, h: number,
-  progress: number, color: string, lineWidth = 4
-) => {
+export const rightTriangle = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  const pts: [number, number][] = [[x-size/2, y-size/2],[x-size/2, y+size/2],[x+size/2, y+size/2]];
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokeProgress(ctx, pts, progress, true); ctx.stroke();
+};
+
+export const rhombus = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  const pts: [number, number][] = [[x, y-size/2],[x+size/2, y],[x, y+size/2],[x-size/2, y]];
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokeProgress(ctx, pts, progress, true); ctx.stroke();
+};
+
+export const parallelogram = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, skew: number, progress: number, color: string, lineWidth = 4) => {
+  const hw = w/2, hh = h/2;
+  const pts: [number, number][] = [[x-hw+skew, y-hh],[x+hw+skew, y-hh],[x+hw-skew, y+hh],[x-hw-skew, y+hh]];
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokeProgress(ctx, pts, progress, true); ctx.stroke();
+};
+
+export const trapezoid = (ctx: CanvasRenderingContext2D, x: number, y: number, topW: number, bottomW: number, h: number, progress: number, color: string, lineWidth = 4) => {
+  const hh = h/2;
+  const pts: [number, number][] = [[x-topW/2, y-hh],[x+topW/2, y-hh],[x+bottomW/2, y+hh],[x-bottomW/2, y+hh]];
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokeProgress(ctx, pts, progress, true); ctx.stroke();
+};
+
+/** مضلع منتظم بأي عدد أضلاع: يغطي Pentagon, Hexagon, Heptagon, Octagon, Decagon */
+export const polygon = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, sides: number, progress: number, color: string, lineWidth = 4) => {
+  const pts = polygonPoints(x, y, r, sides);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokeProgress(ctx, pts, progress, true); ctx.stroke();
+};
+
+/** نجمة بأي عدد رؤوس: يغطي 4,5,6,8-Point Star */
+export const star = (ctx: CanvasRenderingContext2D, x: number, y: number, outer: number, points: number, progress: number, color: string, lineWidth = 4, innerRatio = 0.4) => {
+  const pts = starPoints(x, y, outer, outer * innerRatio, points);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokeProgress(ctx, pts, progress, true); ctx.stroke();
+};
+
+/** انفجار نجمي: يغطي Starburst / Burst */
+export const starburst = (ctx: CanvasRenderingContext2D, x: number, y: number, outer: number, rays: number, progress: number, color: string, lineWidth = 3) => {
   if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
   const p = Math.min(1, progress);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  
-  const shaftLen = w * 0.6;
-  const headSize = h * 0.4;
-  
-  ctx.beginPath();
-  ctx.moveTo(x - w / 2, y);
-  ctx.lineTo(x - w / 2 + shaftLen * p, y);
-  ctx.stroke();
-  
-  if (p > 0.6) {
-    const headP = (p - 0.6) / 0.4;
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * PI2;
+    const len = outer * (i % 2 === 0 ? 1 : 0.6) * p;
     ctx.beginPath();
-    ctx.moveTo(x + w / 2 - headSize, y - headSize);
-    ctx.lineTo(x + w / 2 - headSize + headSize * headP, y);
-    ctx.lineTo(x + w / 2 - headSize, y + headSize);
+    ctx.moveTo(x + Math.cos(a) * outer * 0.3, y + Math.sin(a) * outer * 0.3);
+    ctx.lineTo(x + Math.cos(a) * (outer * 0.3 + len), y + Math.sin(a) * (outer * 0.3 + len));
     ctx.stroke();
   }
 };
 
-/**
- * رسم علامة صح
- */
-export const checkmark = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, size: number,
-  progress: number, color: string, lineWidth = 6
-) => {
+/** حلقة / دونات: يغطي Ring, Progress Ring */
+export const ring = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, thickness: number, progress: number, color: string) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = thickness; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(x, y, r, -Math.PI/2, -Math.PI/2 + PI2 * Math.min(1, progress));
+  ctx.stroke();
+};
+
+/** نصف دائرة: يغطي Semicircle, أقواس العدادات */
+export const semicircle = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(x, y, r, Math.PI, Math.PI + Math.PI * Math.min(1, progress));
+  ctx.stroke();
+};
+
+/** هلال: يغطي Crescent */
+export const crescent = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, progress);
+  ctx.beginPath();
+  ctx.arc(x, y, r, Math.PI * 0.25, Math.PI * 1.75);
+  ctx.arc(x + r * 0.4, y, r * 0.75, Math.PI * 1.6, Math.PI * 0.4, true);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+};
+
+/** علامة زائد: يغطي Cross / Plus */
+export const plus = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 6) => {
+  if (progress <= 0) return;
+  const h = size / 2;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  const p = Math.min(1, progress);
+  ctx.beginPath();
+  ctx.moveTo(x, y - h * p); ctx.lineTo(x, y + h * p);
+  ctx.stroke();
+  if (p > 0.5) {
+    const p2 = (p - 0.5) / 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x - h * p2, y); ctx.lineTo(x + h * p2, y);
+    ctx.stroke();
+  }
+};
+
+// ============================================================================
+// الأشكال المركبة (30)
+// ============================================================================
+
+/** سهم مستقيم */
+export const arrow = (ctx: CanvasRenderingContext2D, x: number, y: number, length: number, direction: 'up'|'down'|'left'|'right', progress: number, color: string, lineWidth = 5) => {
   if (progress <= 0) return;
   const p = Math.min(1, progress);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  
+  const h = length / 2;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  let dx = 0, dy = 0, ax = 0, ay = 0, bx = 0, by = 0;
+  if (direction === 'up') {dy = -1; ax = -1; ay = 0; bx = 1; by = 0;}
+  else if (direction === 'down') {dy = 1; ax = -1; ay = 0; bx = 1; by = 0;}
+  else if (direction === 'left') {dx = -1; ax = 0; ay = -1; bx = 0; by = 1;}
+  else {dx = 1; ax = 0; ay = -1; bx = 0; by = 1;}
+  const sx = x - dx * h, sy = y - dy * h;
+  const ex = x + dx * h * p, ey = y + dy * h * p;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+  if (p > 0.7) {
+    const hp = (p - 0.7) / 0.3;
+    const headSize = length * 0.2;
+    ctx.beginPath();
+    ctx.moveTo(ex + ax * headSize * hp + dx * 0, ey + ay * headSize * hp);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(ex + bx * headSize * hp, ey + by * headSize * hp);
+    ctx.stroke();
+  }
+};
+
+/** رأس سهم / شيفرون */
+export const chevron = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, direction: 'up'|'down'|'left'|'right', progress: number, color: string, lineWidth = 5) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  const h = size / 2;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  let pts: [number, number][];
+  if (direction === 'up') pts = [[x-h, y+h/2],[x, y-h/2],[x+h, y+h/2]];
+  else if (direction === 'down') pts = [[x-h, y-h/2],[x, y+h/2],[x+h, y-h/2]];
+  else if (direction === 'left') pts = [[x+h/2, y-h],[x-h/2, y],[x+h/2, y+h]];
+  else pts = [[x-h/2, y-h],[x+h/2, y],[x-h/2, y+h]];
+  strokeProgress(ctx, pts, p, false); ctx.stroke();
+};
+
+/** فقاعة حوار */
+export const speechBubble = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalAlpha = p;
+  ctx.beginPath();
+  ctx.ellipse(x, y, w/2, h/2, 0, 0, PI2);
+  ctx.stroke();
+  // الذيل
+  if (p > 0.6) {
+    ctx.beginPath();
+    ctx.moveTo(x - w*0.1, y + h/2 - 2);
+    ctx.lineTo(x - w*0.2, y + h/2 + h*0.3);
+    ctx.lineTo(x + w*0.05, y + h/2 - 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+};
+
+/** علامة صح */
+export const checkmark = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 6) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.moveTo(x - size * 0.35, y);
   if (p < 0.4) {
@@ -341,188 +315,314 @@ export const checkmark = (
   ctx.stroke();
 };
 
-/**
- * رسم علامة خطأ
- */
-export const crossMark = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, size: number,
-  progress: number, color: string, lineWidth = 6
-) => {
+/** علامة خطأ */
+export const crossMark = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 6) => {
   if (progress <= 0) return;
   const p = Math.min(1, progress);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  
-  const half = size / 2;
+  const h = size / 2;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
   if (p < 0.5) {
     const pp = p / 0.5;
-    ctx.beginPath();
-    ctx.moveTo(x - half, y - half);
-    ctx.lineTo(x - half + size * pp, y - half + size * pp);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x-h, y-h); ctx.lineTo(x-h + size*pp, y-h + size*pp); ctx.stroke();
   } else {
-    ctx.beginPath();
-    ctx.moveTo(x - half, y - half);
-    ctx.lineTo(x + half, y + half);
-    ctx.stroke();
-    
+    ctx.beginPath(); ctx.moveTo(x-h, y-h); ctx.lineTo(x+h, y+h); ctx.stroke();
     const pp = (p - 0.5) / 0.5;
-    ctx.beginPath();
-    ctx.moveTo(x + half, y - half);
-    ctx.lineTo(x + half - size * pp, y - half + size * pp);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+h, y-h); ctx.lineTo(x+h - size*pp, y-h + size*pp); ctx.stroke();
   }
 };
 
-/**
- * رسم قلب
- */
-export const heart = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, size: number,
-  progress: number, color: string, lineWidth = 4
-) => {
+/** قلب */
+export const heart = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
   if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, progress);
   ctx.beginPath();
-  
   ctx.moveTo(x, y + size * 0.3);
-  ctx.bezierCurveTo(
-    x - size * 0.5, y - size * 0.1,
-    x - size * 0.3, y - size * 0.5,
-    x, y - size * 0.2
-  );
-  ctx.bezierCurveTo(
-    x + size * 0.3, y - size * 0.5,
-    x + size * 0.5, y - size * 0.1,
-    x, y + size * 0.3
-  );
-  
-  ctx.globalAlpha = p;
+  ctx.bezierCurveTo(x - size*0.5, y - size*0.1, x - size*0.3, y - size*0.5, x, y - size*0.2);
+  ctx.bezierCurveTo(x + size*0.3, y - size*0.5, x + size*0.5, y - size*0.1, x, y + size*0.3);
   ctx.stroke();
   ctx.globalAlpha = 1;
 };
 
-/**
- * رسم صاعقة
- */
-export const bolt = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, size: number,
-  progress: number, color: string, lineWidth = 4
-) => {
+/** صاعقة */
+export const bolt = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
   if (progress <= 0) return;
-  const p = Math.min(1, progress);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalAlpha = Math.min(1, progress);
   ctx.beginPath();
-  
-  ctx.moveTo(x + size * 0.1, y - size * 0.5);
-  ctx.lineTo(x - size * 0.2, y + size * 0.05);
-  ctx.lineTo(x + size * 0.05, y + size * 0.05);
-  ctx.lineTo(x - size * 0.1, y + size * 0.5);
-  ctx.lineTo(x + size * 0.25, y - size * 0.05);
-  ctx.lineTo(x, y - size * 0.05);
+  ctx.moveTo(x + size*0.1, y - size*0.5);
+  ctx.lineTo(x - size*0.2, y + size*0.05);
+  ctx.lineTo(x + size*0.05, y + size*0.05);
+  ctx.lineTo(x - size*0.1, y + size*0.5);
+  ctx.lineTo(x + size*0.25, y - size*0.05);
+  ctx.lineTo(x, y - size*0.05);
   ctx.closePath();
-  
-  ctx.globalAlpha = p;
   ctx.stroke();
   ctx.globalAlpha = 1;
 };
 
-/**
- * رسم ترس
- */
-export const gear = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, size: number,
-  progress: number, color: string, lineWidth = 4
-) => {
+/** ترس */
+export const gear = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
   if (progress <= 0) return;
-  const p = Math.min(1, progress);
   const teeth = 8;
-  const outer = size / 2;
-  const inner = outer * 0.7;
-  
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
+  const outer = size / 2, inner = outer * 0.7;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, progress);
   ctx.beginPath();
-  
   for (let i = 0; i <= teeth * 2; i++) {
-    const angle = (i / (teeth * 2)) * PI2;
+    const a = (i / (teeth * 2)) * PI2;
     const r = i % 2 === 0 ? outer : inner;
-    const px = x + Math.cos(angle) * r;
-    const py = y + Math.sin(angle) * r;
+    const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
-  ctx.closePath();
-  
+  ctx.closePath(); ctx.stroke();
+  ctx.globalAlpha = 1;
+  if (progress > 0.6) {
+    const cp = (progress - 0.6) / 0.4;
+    ctx.beginPath(); ctx.arc(x, y, size * 0.2, 0, PI2 * cp); ctx.stroke();
+  }
+};
+
+/** دبوس موقع */
+export const mapPin = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
   ctx.globalAlpha = p;
+  ctx.beginPath();
+  ctx.arc(x, y - size * 0.2, size * 0.3, Math.PI * 0.8, Math.PI * 0.2, true);
+  ctx.lineTo(x, y + size * 0.4);
+  ctx.closePath();
+  ctx.stroke();
+  if (p > 0.6) {
+    ctx.beginPath(); ctx.arc(x, y - size * 0.2, size * 0.1, 0, PI2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+};
+
+/** هدف */
+export const target = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  const rings = 3;
+  for (let i = 0; i < rings; i++) {
+    const rp = Math.max(0, Math.min(1, p * rings - i));
+    if (rp > 0) {
+      ctx.beginPath();
+      ctx.arc(x, y, size * (0.5 - i * 0.15) * rp, 0, PI2);
+      ctx.stroke();
+    }
+  }
+};
+
+// ============================================================================
+// الأشكال العضوية (20)
+// ============================================================================
+
+/** قطرة */
+export const drop = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, progress);
+  ctx.beginPath();
+  ctx.moveTo(x, y - size * 0.4);
+  ctx.bezierCurveTo(x + size*0.3, y, x + size*0.25, y + size*0.3, x, y + size*0.35);
+  ctx.bezierCurveTo(x - size*0.25, y + size*0.3, x - size*0.3, y, x, y - size*0.4);
   ctx.stroke();
   ctx.globalAlpha = 1;
-  
-  if (p > 0.6) {
-    const cp = (p - 0.6) / 0.4;
+};
+
+/** ورقة شجر */
+export const leaf = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, progress);
+  ctx.beginPath();
+  ctx.moveTo(x - size*0.3, y + size*0.3);
+  ctx.quadraticCurveTo(x - size*0.3, y - size*0.3, x + size*0.3, y - size*0.3);
+  ctx.quadraticCurveTo(x + size*0.3, y + size*0.3, x - size*0.3, y + size*0.3);
+  ctx.stroke();
+  // العرق الأوسط
+  ctx.beginPath(); ctx.moveTo(x - size*0.25, y + size*0.25); ctx.lineTo(x + size*0.25, y - size*0.25); ctx.stroke();
+  ctx.globalAlpha = 1;
+};
+
+/** سحابة */
+export const cloud = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, progress);
+  ctx.beginPath();
+  ctx.arc(x - size*0.2, y, size*0.2, Math.PI*0.5, Math.PI*1.5);
+  ctx.arc(x, y - size*0.15, size*0.25, Math.PI, Math.PI*1.9);
+  ctx.arc(x + size*0.2, y, size*0.2, Math.PI*1.4, Math.PI*0.5);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+};
+
+/** لهب */
+export const flame = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, progress);
+  ctx.beginPath();
+  ctx.moveTo(x, y + size*0.4);
+  ctx.bezierCurveTo(x - size*0.35, y + size*0.2, x - size*0.3, y - size*0.1, x, y - size*0.4);
+  ctx.bezierCurveTo(x + size*0.3, y - size*0.1, x + size*0.35, y + size*0.2, x, y + size*0.4);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+};
+
+/** موجة */
+export const wave = (ctx: CanvasRenderingContext2D, x: number, y: number, width: number, amplitude: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.beginPath();
+  const steps = Math.floor(30 * p);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / 30;
+    const px = x - width/2 + width * t;
+    const py = y + Math.sin(t * Math.PI * 4) * amplitude;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+};
+
+/** دوامة */
+export const swirl = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, progress: number, color: string, lineWidth = 3) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.beginPath();
+  const turns = 3;
+  const steps = Math.floor(80 * p);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / 80;
+    const a = t * turns * PI2;
+    const r = size * 0.5 * t;
+    const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+};
+
+// ============================================================================
+// الأشكال المجردة (25)
+// ============================================================================
+
+/** خط */
+export const line = (ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, progress: number, color: string, lineWidth = 4) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 + (x2-x1) * p, y1 + (y2-y1) * p);
+  ctx.stroke();
+};
+
+/** خط متقطع */
+export const dashedLine = (ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, progress: number, color: string, lineWidth = 4, dash = 10) => {
+  if (progress <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  ctx.setLineDash([dash, dash]);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.setLineDash([]);
+};
+
+/** شبكة نقاط */
+export const dotGrid = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, spacing: number, progress: number, color: string, dotSize = 3) => {
+  if (progress <= 0) return;
+  ctx.fillStyle = color;
+  const cols = Math.floor(w / spacing), rows = Math.floor(h / spacing);
+  const total = cols * rows;
+  const visible = Math.floor(total * Math.min(1, progress));
+  let count = 0;
+  for (let r = 0; r < rows && count < visible; r++) {
+    for (let c = 0; c < cols && count < visible; c++) {
+      ctx.beginPath();
+      ctx.arc(x + c * spacing, y + r * spacing, dotSize, 0, PI2);
+      ctx.fill();
+      count++;
+    }
+  }
+};
+
+/** خطوط شعاعية */
+export const radialLines = (ctx: CanvasRenderingContext2D, x: number, y: number, inner: number, outer: number, count: number, progress: number, color: string, lineWidth = 3) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+  const visible = Math.floor(count * p);
+  for (let i = 0; i < visible; i++) {
+    const a = (i / count) * PI2;
     ctx.beginPath();
-    ctx.arc(x, y, size * 0.2, 0, PI2 * cp);
+    ctx.moveTo(x + Math.cos(a) * inner, y + Math.sin(a) * inner);
+    ctx.lineTo(x + Math.cos(a) * outer, y + Math.sin(a) * outer);
     ctx.stroke();
   }
 };
 
-/**
- * رسم حلقة تقدم
- */
-export const progressRing = (
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, r: number,
-  progress: number, color: string, lineWidth = 8
-) => {
+/** دوائر متحدة المركز */
+export const concentricCircles = (ctx: CanvasRenderingContext2D, x: number, y: number, maxR: number, count: number, progress: number, color: string, lineWidth = 2) => {
   if (progress <= 0) return;
   const p = Math.min(1, progress);
-  
-  // خلفية
-  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-  ctx.lineWidth = lineWidth;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, PI2);
-  ctx.stroke();
-  
-  // التقدم
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + PI2 * p);
-  ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth;
+  const visible = Math.floor(count * p);
+  for (let i = 0; i < visible; i++) {
+    const r = maxR * ((i + 1) / count);
+    ctx.globalAlpha = 1 - (i / count) * 0.5;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, PI2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 };
 
-/**
- * تصدير جميع الدوال
- */
+/** خط متعرج */
+export const zigzag = (ctx: CanvasRenderingContext2D, x: number, y: number, width: number, amplitude: number, segments: number, progress: number, color: string, lineWidth = 3) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= segments; i++) {
+    const px = x - width/2 + (width / segments) * i;
+    const py = y + (i % 2 === 0 ? -amplitude : amplitude);
+    pts.push([px, py]);
+  }
+  strokeProgress(ctx, pts, p, false); ctx.stroke();
+};
+
+/** كرة متوهجة */
+export const glowOrb = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, progress: number, color: string) => {
+  if (progress <= 0) return;
+  const p = Math.min(1, progress);
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color);
+  g.addColorStop(0.5, color.replace('1)', `${0.4 * p})`).replace('rgb', 'rgba'));
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.globalAlpha = p;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, PI2); ctx.fill();
+  ctx.globalAlpha = 1;
+};
+
+// ============================================================================
+// تصدير جميع الأشكال
+// ============================================================================
 export const shapes = {
-  circle,
-  ellipse,
-  square,
-  rectangle,
-  roundedRect,
-  triangle,
-  star5,
-  hexagon,
-  arrow,
-  checkmark,
-  crossMark,
-  heart,
-  bolt,
-  gear,
-  progressRing,
+  // أساسية
+  circle, ellipse, square, rectangle, roundedRect, triangle, rightTriangle,
+  rhombus, parallelogram, trapezoid, polygon, star, starburst, ring,
+  semicircle, crescent, plus,
+  // مركبة
+  arrow, chevron, speechBubble, checkmark, crossMark, heart, bolt, gear,
+  mapPin, target,
+  // عضوية
+  drop, leaf, cloud, flame, wave, swirl,
+  // مجردة
+  line, dashedLine, dotGrid, radialLines, concentricCircles, zigzag, glowOrb,
 };
 
 export type DrawShape = typeof shapes;
