@@ -2,7 +2,7 @@ import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {AbsoluteFill, continueRender, delayRender, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {loadFont} from '@remotion/google-fonts/Cairo';
 import {shapes} from './lib/shapes';
-import {icons} from './lib/icons';
+import {drawBrandIcon, BrandName} from './lib/brandIcons';
 
 const {fontFamily} = loadFont('normal', {weights: ['700', '900'], subsets: ['arabic', 'latin']});
 
@@ -14,12 +14,13 @@ const GREEN = '#4ADE80';
 const WHITE = '#F1F5F9';
 const DIM = '#94A3B8';
 
+// تم تحديث الأيقونات لتطابق أسماء العلامات التجارية الحقيقية
 const TOOLS = [
-  { name: 'ChatGPT', desc: 'محادثة ذكية وكتابة', icon: 'message', color: CYAN },
-  { name: 'Stable Diffusion', desc: 'توليد صور من النص', icon: 'image', color: AMBER },
-  { name: 'Whisper', desc: 'تحويل الصوت إلى نص', icon: 'microphone', color: GREEN },
-  { name: 'Hugging Face', desc: 'آلاف النماذج المفتوحة', icon: 'heart', color: '#F472B6' },
-  { name: 'Ollama', desc: 'شغّل النماذج محليًا', icon: 'gear', color: CYAN },
+  { name: 'ChatGPT', desc: 'محادثة ذكية وكتابة', brand: 'chatgpt' as BrandName, color: WHITE },
+  { name: 'Stable Diffusion', desc: 'توليد صور من النص', brand: 'stablediffusion' as BrandName, color: AMBER },
+  { name: 'Whisper', desc: 'تحويل الصوت إلى نص', brand: 'whisper' as BrandName, color: GREEN },
+  { name: 'Hugging Face', desc: 'آلاف النماذج المفتوحة', brand: 'huggingface' as BrandName, color: '#F472B6' },
+  { name: 'Ollama', desc: 'شغّل النماذج محليًا', brand: 'ollama' as BrandName, color: CYAN },
 ];
 
 export const AIRealVideo: React.FC = () => {
@@ -60,7 +61,7 @@ export const AIRealVideo: React.FC = () => {
       const localFrame = (frame - introEnd) % 150;
       
       const cardIn = spring({frame: localFrame, fps, config: {damping: 12, stiffness: 100, mass: 0.8}});
-      const iconProg = Math.min(1, localFrame / 60);
+      const iconProg = Math.min(1, localFrame / 60); // سرعة رسم الأيقونة
 
       const cx = width / 2;
       const cy = height / 2 - 40;
@@ -72,27 +73,21 @@ export const AIRealVideo: React.FC = () => {
       ctx.translate(cx, cy);
       ctx.scale(cardIn, cardIn);
       
-      // ظل البطاقة
       ctx.shadowColor = 'rgba(0,0,0,0.4)';
       ctx.shadowBlur = 40;
       ctx.shadowOffsetY = 20;
       
-      // استخدام shapes.rect مع خاصية roundness
       shapes.rect(ctx, 0, 0, cardW, cardH, 1, {
         stroke: tool.color,
         fill: CARD_BG,
         strokeWidth: 3,
-        roundness: 0.15 // يعطي زوايا مستديرة بحوالي 32px
+        roundness: 0.15
       });
       
       ctx.shadowColor = 'transparent';
       
-      // رسم الأيقونة
-      const iconSize = 180;
-      const iconFn = (icons as any)[tool.icon];
-      if (iconFn) {
-        iconFn(ctx, 0, -40, iconSize, iconProg, tool.color);
-      }
+      // رسم أيقونة العلامة التجارية الحقيقية بتأثير الرسم التدريجي
+      drawBrandIcon(ctx, tool.brand, 0, -40, 180, iconProg, tool.color);
 
       // شارة "مجاني"
       if (localFrame > 40) {
@@ -142,7 +137,7 @@ export const AIRealVideo: React.FC = () => {
 
   }, [frame, width, height]);
 
-  // === طبقة النصوص (DOM) لدعم RTL العربي بشكل مثالي ===
+  // === طبقة النصوص (DOM) ===
   const introText = () => {
     if (frame >= 90) return null;
     const t1 = spring({frame, fps, config: {damping: 10, stiffness: 100, mass: 0.8}});
