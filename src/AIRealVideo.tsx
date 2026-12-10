@@ -1,10 +1,8 @@
-import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {AbsoluteFill, continueRender, delayRender, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {AbsoluteFill, continueRender, delayRender, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {loadFont} from '@remotion/google-fonts/Cairo';
-import {easings} from './lib/easings';
 import {shapes} from './lib/shapes';
 import {icons} from './lib/icons';
-import {applyMotion} from './lib/motions';
 
 const {fontFamily} = loadFont('normal', {weights: ['700', '900'], subsets: ['arabic', 'latin']});
 
@@ -63,7 +61,6 @@ export const AIRealVideo: React.FC = () => {
       
       const cardIn = spring({frame: localFrame, fps, config: {damping: 12, stiffness: 100, mass: 0.8}});
       const iconProg = Math.min(1, localFrame / 60);
-      const textIn = Math.min(1, (localFrame - 20) / 30);
 
       const cx = width / 2;
       const cy = height / 2 - 40;
@@ -80,17 +77,21 @@ export const AIRealVideo: React.FC = () => {
       ctx.shadowBlur = 40;
       ctx.shadowOffsetY = 20;
       
-      shapes.roundedRect(ctx, 0, 0, cardW, cardH, 32, 1, {stroke: tool.color, fill: CARD_BG, strokeWidth: 3});
+      // استخدام shapes.rect مع خاصية roundness
+      shapes.rect(ctx, 0, 0, cardW, cardH, 1, {
+        stroke: tool.color,
+        fill: CARD_BG,
+        strokeWidth: 3,
+        roundness: 0.15 // يعطي زوايا مستديرة بحوالي 32px
+      });
       
       ctx.shadowColor = 'transparent';
       
       // رسم الأيقونة
       const iconSize = 180;
-      const iconX = 0;
-      const iconY = -40;
       const iconFn = (icons as any)[tool.icon];
       if (iconFn) {
-        iconFn(ctx, iconX, iconY, iconSize, iconProg, tool.color);
+        iconFn(ctx, 0, -40, iconSize, iconProg, tool.color);
       }
 
       // شارة "مجاني"
@@ -130,7 +131,7 @@ export const AIRealVideo: React.FC = () => {
       ctx.save();
       ctx.translate(width / 2, height / 2 + 80);
       ctx.scale(btnIn * pulse, btnIn * pulse);
-      shapes.roundedRect(ctx, 0, 0, 500, 100, 50, 1, {fill: CYAN, stroke: '#fff', strokeWidth: 2});
+      shapes.rect(ctx, 0, 0, 500, 100, 1, {fill: CYAN, stroke: '#fff', strokeWidth: 2, roundness: 0.5});
       ctx.fillStyle = BG;
       ctx.font = `900 42px ${fontFamily}`;
       ctx.textAlign = 'center';
