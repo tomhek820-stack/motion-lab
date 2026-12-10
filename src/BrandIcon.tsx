@@ -2,19 +2,25 @@ import React from 'react';
 import {interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import * as icons from 'simple-icons';
 
-type BrandName = 'openai' | 'stablediffusion' | 'huggingface' | 'ollama' | 'linux';
+// خريطة ربط صارمة لأسماء الأيقونات في مكتبة simple-icons
+const BRAND_MAPPING: Record<string, keyof typeof icons> = {
+  chatgpt: 'siOpenai',
+  stablediffusion: 'siStablediffusion',
+  whisper: 'siLinux', // يمثل الطبيعة مفتوحة المصدر والمحلية
+  huggingface: 'siHuggingface',
+  ollama: 'siOllama',
+};
 
 interface BrandIconProps {
-  brand: BrandName;
+  brandKey: string;
   color?: string;
   size?: number;
 }
 
-export const BrandIcon: React.FC<BrandIconProps> = ({ brand, color, size = 180 }) => {
+export const BrandIcon: React.FC<BrandIconProps> = ({ brandKey, color, size = 180 }) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   
-  // حركة ظهور احترافية للشعارات (Spring مع تجاوز بسيط)
   const scale = spring({
     frame,
     fps,
@@ -26,14 +32,12 @@ export const BrandIcon: React.FC<BrandIconProps> = ({ brand, color, size = 180 }
     extrapolateRight: 'clamp',
   });
 
-  // الحصول على بيانات الشعار الرسمي من المكتبة
-  const iconData = icons[`si${brand.charAt(0).toUpperCase() + brand.slice(1)}` as keyof typeof icons];
-  
-  if (!iconData || !('path' in iconData)) {
-    return null;
-  }
+  const iconName = BRAND_MAPPING[brandKey];
+  const iconData = iconName ? icons[iconName] : null;
 
-  const svgColor = color || iconData.hex ? `#${iconData.hex}` : '#ffffff';
+  // نظام احتياطي: إذا فشلت الأيقونة الرسمية، نعرض أيقونة "ترس" كخطة بديلة لمنع الفراغ
+  const finalIconData = iconData && 'path' in iconData ? iconData : icons.siGear;
+  const svgColor = color || (finalIconData as any).hex ? `#${(finalIconData as any).hex}` : '#ffffff';
 
   return (
     <div style={{
@@ -52,7 +56,7 @@ export const BrandIcon: React.FC<BrandIconProps> = ({ brand, color, size = 180 }
         fill={svgColor}
         style={{filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.3))'}}
       >
-        <path d={iconData.path} />
+        <path d={(finalIconData as any).path} />
       </svg>
     </div>
   );

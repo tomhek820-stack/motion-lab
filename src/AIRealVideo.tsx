@@ -15,11 +15,11 @@ const WHITE = '#F1F5F9';
 const DIM = '#94A3B8';
 
 const TOOLS = [
-  { name: 'ChatGPT', desc: 'محادثة ذكية وكتابة', brand: 'openai' as const, color: WHITE },
-  { name: 'Stable Diffusion', desc: 'توليد صور من النص', brand: 'stablediffusion' as const, color: AMBER },
-  { name: 'Whisper', desc: 'تحويل الصوت إلى نص', brand: 'linux' as const, color: GREEN }, // شعار Linux يمثل الطبيعة مفتوحة المصدر والمحلية
-  { name: 'Hugging Face', desc: 'آلاف النماذج المفتوحة', brand: 'huggingface' as const, color: '#F472B6' },
-  { name: 'Ollama', desc: 'شغّل النماذج محليًا', brand: 'ollama' as const, color: CYAN },
+  { name: 'ChatGPT', desc: 'محادثة ذكية وكتابة', brandKey: 'chatgpt', color: WHITE },
+  { name: 'Stable Diffusion', desc: 'توليد صور من النص', brandKey: 'stablediffusion', color: AMBER },
+  { name: 'Whisper', desc: 'تحويل الصوت إلى نص', brandKey: 'whisper', color: GREEN },
+  { name: 'Hugging Face', desc: 'آلاف النماذج المفتوحة', brandKey: 'huggingface', color: '#F472B6' },
+  { name: 'Ollama', desc: 'شغّل النماذج محليًا', brandKey: 'ollama', color: CYAN },
 ];
 
 export const AIRealVideo: React.FC = () => {
@@ -38,11 +38,9 @@ export const AIRealVideo: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // 1. الخلفية
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, width, height);
 
-    // جسيمات خلفية
     for (let i = 0; i < 50; i++) {
       const x = (Math.sin(i * 132.1) * 0.5 + 0.5) * width;
       const y = ((Math.cos(i * 43.7) * 0.5 + 0.5) * height + frame * 0.4) % height;
@@ -50,9 +48,8 @@ export const AIRealVideo: React.FC = () => {
       ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
     }
 
-    // 2. المشهد: العرض المتتابع للأدوات
-    const introEnd = 90; // 3s
-    const outroStart = 810; // 27s
+    const introEnd = 90;
+    const outroStart = 810;
 
     if (frame >= introEnd && frame < outroStart) {
       const toolIndex = Math.min(TOOLS.length - 1, Math.floor((frame - introEnd) / 150));
@@ -66,7 +63,6 @@ export const AIRealVideo: React.FC = () => {
       const cardW = 800;
       const cardH = 420;
 
-      // رسم البطاقة الزجاجية
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(cardIn, cardIn);
@@ -85,7 +81,6 @@ export const AIRealVideo: React.FC = () => {
       ctx.shadowColor = 'transparent';
       ctx.restore();
 
-      // شارة "مجاني"
       if (localFrame > 40) {
         const badgeScale = spring({frame: localFrame - 40, fps, config: {damping: 10, stiffness: 120, mass: 0.7}});
         ctx.save();
@@ -101,7 +96,6 @@ export const AIRealVideo: React.FC = () => {
       }
     }
 
-    // 3. مشهد الخاتمة
     if (frame >= outroStart) {
       const localFrame = frame - outroStart;
       const titleIn = spring({frame: localFrame, fps, config: {damping: 10, stiffness: 100, mass: 0.8}});
@@ -131,7 +125,6 @@ export const AIRealVideo: React.FC = () => {
 
   }, [frame, width, height]);
 
-  // === طبقة النصوص والشعارات (DOM + SVG) ===
   const introText = () => {
     if (frame >= 90) return null;
     const t1 = spring({frame, fps, config: {damping: 10, stiffness: 100, mass: 0.8}});
@@ -154,18 +147,14 @@ export const AIRealVideo: React.FC = () => {
     const tool = TOOLS[toolIndex];
     const localFrame = (frame - 90) % 150;
     
-    // إعادة تعيين الإطار المحلي لمكون الشعار لضمان بدء الحركة من الصفر في كل مرة
-    const iconFrame = localFrame; 
-    
     const textIn = Math.min(1, (localFrame - 20) / 30);
     const textOut = localFrame > 110 ? Math.max(0, 1 - (localFrame - 110) / 40) : 1;
     const opacity = textIn * textOut;
 
     return (
       <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', opacity}}>
-        {/* الشعار الرسمي هنا */}
         <div style={{marginBottom: 30}}>
-          <BrandIcon brand={tool.brand} color={tool.color} size={180} key={`${tool.brand}-${toolIndex}`} />
+          <BrandIcon brandKey={tool.brandKey} color={tool.color} size={180} key={`${tool.brandKey}-${toolIndex}`} />
         </div>
         <div style={{color: WHITE, fontSize: 76, fontWeight: 900, marginBottom: 16, transform: `translateY(${(1-textIn)*30}px)`}}>
           {tool.name}
