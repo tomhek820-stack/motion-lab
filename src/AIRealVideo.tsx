@@ -2,7 +2,7 @@ import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {AbsoluteFill, continueRender, delayRender, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {loadFont} from '@remotion/google-fonts/Cairo';
 import {shapes} from './lib/shapes';
-import {drawBrandIcon, BrandName} from './lib/brandIcons';
+import {BrandIcon} from './BrandIcon';
 
 const {fontFamily} = loadFont('normal', {weights: ['700', '900'], subsets: ['arabic', 'latin']});
 
@@ -14,13 +14,12 @@ const GREEN = '#4ADE80';
 const WHITE = '#F1F5F9';
 const DIM = '#94A3B8';
 
-// تم تحديث الأيقونات لتطابق أسماء العلامات التجارية الحقيقية
 const TOOLS = [
-  { name: 'ChatGPT', desc: 'محادثة ذكية وكتابة', brand: 'chatgpt' as BrandName, color: WHITE },
-  { name: 'Stable Diffusion', desc: 'توليد صور من النص', brand: 'stablediffusion' as BrandName, color: AMBER },
-  { name: 'Whisper', desc: 'تحويل الصوت إلى نص', brand: 'whisper' as BrandName, color: GREEN },
-  { name: 'Hugging Face', desc: 'آلاف النماذج المفتوحة', brand: 'huggingface' as BrandName, color: '#F472B6' },
-  { name: 'Ollama', desc: 'شغّل النماذج محليًا', brand: 'ollama' as BrandName, color: CYAN },
+  { name: 'ChatGPT', desc: 'محادثة ذكية وكتابة', brand: 'openai' as const, color: WHITE },
+  { name: 'Stable Diffusion', desc: 'توليد صور من النص', brand: 'stablediffusion' as const, color: AMBER },
+  { name: 'Whisper', desc: 'تحويل الصوت إلى نص', brand: 'linux' as const, color: GREEN }, // شعار Linux يمثل الطبيعة مفتوحة المصدر والمحلية
+  { name: 'Hugging Face', desc: 'آلاف النماذج المفتوحة', brand: 'huggingface' as const, color: '#F472B6' },
+  { name: 'Ollama', desc: 'شغّل النماذج محليًا', brand: 'ollama' as const, color: CYAN },
 ];
 
 export const AIRealVideo: React.FC = () => {
@@ -61,7 +60,6 @@ export const AIRealVideo: React.FC = () => {
       const localFrame = (frame - introEnd) % 150;
       
       const cardIn = spring({frame: localFrame, fps, config: {damping: 12, stiffness: 100, mass: 0.8}});
-      const iconProg = Math.min(1, localFrame / 60); // سرعة رسم الأيقونة
 
       const cx = width / 2;
       const cy = height / 2 - 40;
@@ -85,15 +83,13 @@ export const AIRealVideo: React.FC = () => {
       });
       
       ctx.shadowColor = 'transparent';
-      
-      // رسم أيقونة العلامة التجارية الحقيقية بتأثير الرسم التدريجي
-      drawBrandIcon(ctx, tool.brand, 0, -40, 180, iconProg, tool.color);
+      ctx.restore();
 
       // شارة "مجاني"
       if (localFrame > 40) {
         const badgeScale = spring({frame: localFrame - 40, fps, config: {damping: 10, stiffness: 120, mass: 0.7}});
         ctx.save();
-        ctx.translate(cardW/2 - 60, -cardH/2 + 60);
+        ctx.translate(cx + cardW/2 - 60, cy - cardH/2 + 60);
         ctx.scale(badgeScale, badgeScale);
         shapes.ring(ctx, 0, 0, 50, 8, 1, {stroke: GREEN, fill: 'rgba(74, 222, 128, 0.15)'});
         ctx.fillStyle = GREEN;
@@ -103,8 +99,6 @@ export const AIRealVideo: React.FC = () => {
         ctx.fillText('مجاني', 0, 0);
         ctx.restore();
       }
-
-      ctx.restore();
     }
 
     // 3. مشهد الخاتمة
@@ -137,7 +131,7 @@ export const AIRealVideo: React.FC = () => {
 
   }, [frame, width, height]);
 
-  // === طبقة النصوص (DOM) ===
+  // === طبقة النصوص والشعارات (DOM + SVG) ===
   const introText = () => {
     if (frame >= 90) return null;
     const t1 = spring({frame, fps, config: {damping: 10, stiffness: 100, mass: 0.8}});
@@ -154,21 +148,29 @@ export const AIRealVideo: React.FC = () => {
     );
   };
 
-  const toolText = () => {
+  const toolDisplay = () => {
     if (frame < 90 || frame >= 810) return null;
     const toolIndex = Math.min(TOOLS.length - 1, Math.floor((frame - 90) / 150));
     const tool = TOOLS[toolIndex];
     const localFrame = (frame - 90) % 150;
+    
+    // إعادة تعيين الإطار المحلي لمكون الشعار لضمان بدء الحركة من الصفر في كل مرة
+    const iconFrame = localFrame; 
+    
     const textIn = Math.min(1, (localFrame - 20) / 30);
     const textOut = localFrame > 110 ? Math.max(0, 1 - (localFrame - 110) / 40) : 1;
     const opacity = textIn * textOut;
 
     return (
-      <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', marginTop: 240, opacity}}>
-        <div style={{color: WHITE, fontSize: 76, fontWeight: 900, marginBottom: 16}}>
+      <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', opacity}}>
+        {/* الشعار الرسمي هنا */}
+        <div style={{marginBottom: 30}}>
+          <BrandIcon brand={tool.brand} color={tool.color} size={180} key={`${tool.brand}-${toolIndex}`} />
+        </div>
+        <div style={{color: WHITE, fontSize: 76, fontWeight: 900, marginBottom: 16, transform: `translateY(${(1-textIn)*30}px)`}}>
           {tool.name}
         </div>
-        <div style={{color: DIM, fontSize: 46, fontWeight: 700}}>
+        <div style={{color: DIM, fontSize: 46, fontWeight: 700, transform: `translateY(${(1-textIn)*20}px)`}}>
           {tool.desc}
         </div>
       </AbsoluteFill>
@@ -179,7 +181,7 @@ export const AIRealVideo: React.FC = () => {
     <AbsoluteFill style={{fontFamily, direction: 'rtl', backgroundColor: BG}}>
       <canvas ref={canvasRef} width={width} height={height} style={{position: 'absolute', inset: 0}} />
       {introText()}
-      {toolText()}
+      {toolDisplay()}
     </AbsoluteFill>
   );
 };
