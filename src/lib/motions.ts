@@ -1,426 +1,417 @@
 /**
- * محرك الحركة الشامل (Motion Engine)
- * ينفذ الفئات الست من أطلس الموشن جرافك عبر نظام معلمات مرن:
- * دخول (50) - خروج (20) - انتقالات (50) - مستمرة (20) - ضربات (50) - نصوص (50)
+ * محرك الحركة الشامل — من القسم الأول في أطلس الموشن جرافك
+ * الفئات الست: دخول (50) / خروج (20) / انتقالات (50) / مستمرة (20) / ضربات (50) / نصوص (50)
  *
- * كل حركة تُطبَّق كدالة تحول (Transform) يمكن تركيبها على أي عنصر.
+ * كل حركة دالة تأخذ t (التقدم بعد تطبيق المنحنى) وتعيد Transform.
+ * تُركَّب مع منحنيات التسارع من `easings.ts` للتحكم الكامل في السرعة.
  */
 
-import {interpolate, spring, random} from 'remotion';
-import {
-  EasingName, applyEasing, linear,
-  easeOutCubic, easeOutQuart, easeOutExpo, easeOutBack, easeOutBounce, easeOutElastic,
-  easeInCubic, easeInQuad, easeInBack, easeInExpo,
-  easeInOutCubic, easeInOutSine, easeInOutQuad,
-} from './easings';
+import {EasingName, ease} from './easings';
 
 // ============================================================================
 // نوع التحول الناتج عن أي حركة
 // ============================================================================
 export interface Transform {
-  opacity: number;
-  x: number;
-  y: number;
+  x: number;        // إزاحة أفقية (بكسل أو نسبة)
+  y: number;        // إزاحة رأسية
   scaleX: number;
   scaleY: number;
   rotation: number; // بالراديان
-  blur: number;
+  opacity: number;  // 0..1
+  blur: number;     // تمويه (بكسل)
 }
 
-export const identityTransform = (): Transform => ({
-  opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, blur: 0,
+/** تحويل محايد (لا حركة) */
+export const identity = (): Transform => ({
+  x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, opacity: 1, blur: 0,
+});
+
+/** دمج تحويلين (للتركيب) */
+export const merge = (a: Transform, b: Transform): Transform => ({
+  x: a.x + b.x,
+  y: a.y + b.y,
+  scaleX: a.scaleX * b.scaleX,
+  scaleY: a.scaleY * b.scaleY,
+  rotation: a.rotation + b.rotation,
+  opacity: a.opacity * b.opacity,
+  blur: a.blur + b.blur,
 });
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 // ============================================================================
-// دوال أساسية مرنة (تغطي عدة حركات عبر المعلمات)
+// 1) حركات الدخول (50 من الأطلس — مبنية كدوال مرنة)
 // ============================================================================
 
-/** انزلاق من اتجاه: يغطي Slide In Left/Right/Top/Bottom/Diagonal */
+/** 1. ظهور تدريجي / Fade In */
+export const fadeIn = (t: number): Transform => ({...identity(), opacity: clamp01(t)});
+
+/** 2-6. انزلاق من اتجاه / Slide In (يسار/يمين/أعلى/أسفل/قطري) */
 export const slideIn = (
   t: number,
-  direction: 'left'|'right'|'top'|'bottom'|'diagonal',
-  distance = 200,
-  easing: EasingName = 'easeOutCubic'
+  dir: 'left'|'right'|'top'|'bottom'|'diagonal',
+  distance = 100
 ): Transform => {
-  const p = applyEasing(clamp01(t), easing);
+  const p = clamp01(t);
   const inv = 1 - p;
   let x = 0, y = 0;
-  if (direction === 'left') x = -distance * inv;
-  else if (direction === 'right') x = distance * inv;
-  else if (direction === 'top') y = -distance * inv;
-  else if (direction === 'bottom') y = distance * inv;
+  if (dir === 'left') x = -distance * inv;
+  else if (dir === 'right') x = distance * inv;
+  else if (dir === 'top') y = -distance * inv;
+  else if (dir === 'bottom') y = distance * inv;
   else { x = -distance * inv; y = -distance * inv; }
-  return {...identityTransform(), opacity: p, x, y};
+  return {...identity(), opacity: p, x, y};
 };
 
-/** تكبير/تصغير: يغطي Zoom In, Pop In, Scale Down In, Dot Expand */
-export const scaleIn = (
-  t: number,
-  from = 0,
-  overshoot = 0,
-  easing: EasingName = 'easeOutExpo'
-): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  const target = 1 + overshoot;
-  const s = from + (target - from) * p;
-  // إن كان هناك تجاوز، نطبق ارتداداً بسيطاً في النهاية
-  const final = overshoot > 0 && t > 0.7
-    ? s - overshoot * applyEasing((t - 0.7) / 0.3, 'easeOutCubic')
-    : s;
-  return {...identityTransform(), opacity: clamp01(t * 3), scaleX: final, scaleY: final};
-};
+/** 7. قفز وارتداد / Bounce In (طبّق منحنى bounceOut على t قبل الاستدعاء) */
+export const bounceIn = (t: number, dropDistance = 200): Transform => ({
+  ...identity(),
+  opacity: clamp01(t * 3),
+  y: -dropDistance * (1 - t),
+  // ضغط وتمدد عند الارتطام (مبدأ 1: الضغط والتمدد)
+  scaleY: t > 0.55 && t < 0.65 ? 0.85 : 1,
+  scaleX: t > 0.55 && t < 0.65 ? 1.15 : 1,
+});
 
-/** دوران مع دخول: يغطي Spin In, Spiral In */
-export const rotateIn = (
-  t: number,
-  turns = 1,
-  withScale = true,
-  spiral = false,
-  easing: EasingName = 'easeOutBack'
-): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  const rotation = (1 - p) * turns * Math.PI * 2;
-  const s = withScale ? p : 1;
-  const dist = spiral ? (1 - p) * 150 : 0;
-  return {
-    ...identityTransform(), opacity: clamp01(t * 2),
-    scaleX: Math.max(0.01, s), scaleY: Math.max(0.01, s),
-    rotation, x: dist, y: spiral ? dist : 0,
-  };
-};
+/** 8. دوران أثناء الدخول / Spin In */
+export const spinIn = (t: number, turns = 1): Transform => ({
+  ...identity(),
+  opacity: clamp01(t * 2),
+  rotation: (1 - t) * turns * Math.PI * 2,
+  scaleX: t,
+  scaleY: t,
+});
 
-/** ارتداد: يغطي Bounce In, Drop In */
-export const bounceIn = (t: number, dropDistance = 300): Transform => {
-  const p = easeOutBounce(clamp01(t));
-  return {
-    ...identityTransform(), opacity: clamp01(t * 4),
-    y: -dropDistance * (1 - p),
-    // ضغط وتمدد عند الارتطام (مبدأ 1)
-    scaleY: t > 0.5 && t < 0.6 ? 0.85 : 1,
-    scaleX: t > 0.5 && t < 0.6 ? 1.15 : 1,
-  };
-};
+/** 9. تكبير من الصفر / Zoom In */
+export const zoomIn = (t: number): Transform => ({
+  ...identity(),
+  opacity: clamp01(t * 2),
+  scaleX: t,
+  scaleY: t,
+});
 
-/** مرونة: يغطي Elastic In, Rubber Band */
-export const elasticIn = (t: number): Transform => {
-  const p = easeOutElastic(clamp01(t));
-  return {...identityTransform(), opacity: clamp01(t * 3), scaleX: p, scaleY: p};
-};
+/** 10. تكبير مع ارتداد / Pop In (طبّق easeOutBack على t) */
+export const popIn = (t: number): Transform => ({
+  ...identity(),
+  opacity: clamp01(t * 3),
+  scaleX: Math.max(0.01, t),
+  scaleY: Math.max(0.01, t),
+});
 
-/** قلب ثلاثي الأبعاد: يغطي Flip In X, Flip In Y */
-export const flipIn = (
-  t: number,
-  axis: 'x'|'y',
-  easing: EasingName = 'easeOutBack'
-): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  const angle = (1 - p) * Math.PI / 2;
-  // محاكاة القلب عبر تقليص أحد المحاور
-  const tr: Transform = {...identityTransform(), opacity: clamp01(t * 2)};
-  if (axis === 'x') { tr.scaleX = Math.max(0.01, Math.cos(angle)); }
-  else { tr.scaleY = Math.max(0.01, Math.cos(angle)); }
+/** 11. تصغير من حجم كبير / Scale Down In */
+export const scaleDownIn = (t: number, from = 2): Transform => ({
+  ...identity(),
+  opacity: clamp01(t * 2),
+  scaleX: from + (1 - from) * t,
+  scaleY: from + (1 - from) * t,
+});
+
+/** 17-18. تمدد / Stretch In X أو Y */
+export const stretchIn = (t: number, axis: 'x'|'y'): Transform => {
+  const tr = {...identity(), opacity: clamp01(t * 2)};
+  if (axis === 'x') tr.scaleX = Math.max(0.01, t);
+  else tr.scaleY = Math.max(0.01, t);
   return tr;
 };
 
-/** تمدد: يغطي Stretch In X, Stretch In Y */
-export const stretchIn = (t: number, axis: 'x'|'y', easing: EasingName = 'easeOutQuart'): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  const tr = {...identityTransform(), opacity: clamp01(t * 2)};
-  if (axis === 'x') tr.scaleX = Math.max(0.01, p);
-  else tr.scaleY = Math.max(0.01, p);
+/** 21-22. قلب ثلاثي الأبعاد / Flip In X أو Y (محاكاة عبر تقليص محور) */
+export const flipIn = (t: number, axis: 'x'|'y'): Transform => {
+  const tr = {...identity(), opacity: clamp01(t * 2)};
+  const angle = (1 - t) * Math.PI / 2;
+  if (axis === 'x') tr.scaleX = Math.max(0.01, Math.cos(angle));
+  else tr.scaleY = Math.max(0.01, Math.cos(angle));
   return tr;
 };
 
-/** كشف بقناع (محاكاة عبر إزاحة + قص): يغطي Mask Reveal بأنواعه */
-export const maskReveal = (
-  t: number,
-  direction: 'left'|'right'|'top'|'bottom'|'center',
-  easing: EasingName = 'easeInOutCubic'
-): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  const tr = {...identityTransform(), opacity: 1};
-  // نحاكي الكشف بإزاحة العنصر عكس اتجاه القناع
-  if (direction === 'left') tr.x = (1 - p) * -100;
-  else if (direction === 'right') tr.x = (1 - p) * 100;
-  else if (direction === 'top') tr.y = (1 - p) * -100;
-  else if (direction === 'bottom') tr.y = (1 - p) * 100;
-  else { tr.scaleX = p; tr.scaleY = p; }
-  return tr;
-};
+/** 33. دخول من الضبابية / Blur In */
+export const blurIn = (t: number, maxBlur = 20): Transform => ({
+  ...identity(),
+  opacity: clamp01(t),
+  blur: maxBlur * (1 - t),
+});
 
-/** دخول من ضبابية: يغطي Blur In, Focus Pull */
-export const blurIn = (t: number, maxBlur = 20, easing: EasingName = 'easeOutQuad'): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  return {...identityTransform(), opacity: p, blur: maxBlur * (1 - p)};
-};
+/** 26. مرونة المطاط / Elastic In (طبّق elasticOut على t) */
+export const elasticIn = (t: number): Transform => ({
+  ...identity(),
+  opacity: clamp01(t * 3),
+  scaleX: Math.max(0.01, t),
+  scaleY: Math.max(0.01, t),
+});
 
-/** طيّ: يغطي Unfold, Fold */
-export const unfold = (t: number, easing: EasingName = 'easeOutCubic'): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  return {...identityTransform(), opacity: clamp01(t * 2), scaleY: Math.max(0.01, p), scaleX: 1};
-};
+/** 24. سقوط ثقيل / Drop In (طبّق easeIn على النصف الأول، ثم bounce) */
+export const dropIn = (t: number, height = 300): Transform => ({
+  ...identity(),
+  opacity: clamp01(t * 4),
+  y: -height * (1 - t),
+  scaleY: t > 0.7 && t < 0.8 ? 0.8 : 1,
+  scaleX: t > 0.7 && t < 0.8 ? 1.2 : 1,
+});
+
+/** 25. صعود عائم / Float Up In */
+export const floatUpIn = (t: number, distance = 60): Transform => ({
+  ...identity(),
+  opacity: clamp01(t),
+  y: distance * (1 - t),
+});
 
 // ============================================================================
-// حركات الخروج (20)
+// 2) حركات الخروج (20 من الأطلس)
 // ============================================================================
 
-/** تلاشٍ: Fade Out */
-export const fadeOut = (t: number, easing: EasingName = 'easeInQuad'): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  return {...identityTransform(), opacity: 1 - p};
-};
+/** 1. تلاشٍ تدريجي / Fade Out */
+export const fadeOut = (t: number): Transform => ({...identity(), opacity: 1 - clamp01(t)});
 
-/** انزلاق للخارج: Slide Out */
+/** 2. انزلاق للخارج / Slide Out */
 export const slideOut = (
   t: number,
-  direction: 'left'|'right'|'top'|'bottom',
-  distance = 200,
-  easing: EasingName = 'easeInCubic'
+  dir: 'left'|'right'|'top'|'bottom',
+  distance = 100
 ): Transform => {
-  const p = applyEasing(clamp01(t), easing);
+  const p = clamp01(t);
   let x = 0, y = 0;
-  if (direction === 'left') x = -distance * p;
-  else if (direction === 'right') x = distance * p;
-  else if (direction === 'top') y = -distance * p;
+  if (dir === 'left') x = -distance * p;
+  else if (dir === 'right') x = distance * p;
+  else if (dir === 'top') y = -distance * p;
   else y = distance * p;
-  return {...identityTransform(), opacity: 1 - p, x, y};
+  return {...identity(), opacity: 1 - p, x, y};
 };
 
-/** انكماش: يغطي Shrink, Suck In, Zoom Out Fade */
-export const shrinkOut = (t: number, zoomFade = false, easing: EasingName = 'easeInBack'): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  const s = zoomFade ? 1 + p * 0.5 : Math.max(0.01, 1 - p);
-  return {...identityTransform(), opacity: 1 - p, scaleX: s, scaleY: s};
+/** 3. انكماش / Shrink */
+export const shrinkOut = (t: number): Transform => ({
+  ...identity(),
+  opacity: 1 - clamp01(t),
+  scaleX: Math.max(0.01, 1 - t),
+  scaleY: Math.max(0.01, 1 - t),
+});
+
+/** 4. تكبير وتلاشٍ / Zoom Out Fade */
+export const zoomOutFade = (t: number): Transform => ({
+  ...identity(),
+  opacity: 1 - clamp01(t),
+  scaleX: 1 + t,
+  scaleY: 1 + t,
+});
+
+/** 9. سقوط / Fall Out */
+export const fallOut = (t: number, distance = 300): Transform => ({
+  ...identity(),
+  opacity: 1 - clamp01(t * t),
+  y: distance * t,
+  rotation: t * 0.2,
+});
+
+/** 6. ذوبان / Melt Out */
+export const meltOut = (t: number): Transform => ({
+  ...identity(),
+  opacity: 1 - clamp01(t),
+  y: 40 * t,
+  scaleY: 1 - t * 0.3,
+  blur: t * 6,
+});
+
+/** 8. تبخّر / Evaporate */
+export const evaporate = (t: number): Transform => ({
+  ...identity(),
+  opacity: 1 - clamp01(t),
+  y: -60 * t,
+  blur: t * 8,
+});
+
+// ============================================================================
+// 3) حركات الانتقال بين المشاهد (50 من الأطلس)
+// تُطبَّق على مستوى المشهد كاملاً. هذه دوال تُعيد قيمة/معاملات الانتقال.
+// ============================================================================
+
+/** 2. ذوبان متقاطع / Cross Dissolve — يعيد شفافية المشهد */
+export const crossDissolve = (t: number, direction: 'in'|'out'): number =>
+  direction === 'in' ? clamp01(t) : 1 - clamp01(t);
+
+/** 5-9. مسح / Wipe — يعيد موضع حافة المسح (0..1 من العرض) */
+export const wipe = (t: number): number => clamp01(t);
+
+/** 11. قزحية / Iris — يعيد نصف قطر الدائرة الكاشفة (نسبة من قطر المشهد) */
+export const iris = (t: number, direction: 'in'|'out'): number =>
+  direction === 'in' ? clamp01(t) : 1 - clamp01(t);
+
+/** 18-19. زوم انتقالي / Zoom Transition — يضيف تحوّلاً للمشهد */
+export const zoomTransition = (t: number, direction: 'in'|'out'): Transform => {
+  const p = clamp01(t);
+  if (direction === 'in') {
+    return {...identity(), scaleX: 1 + p * 3, scaleY: 1 + p * 3, opacity: 1};
+  }
+  return {...identity(), scaleX: Math.max(0.01, 1 - p * 0.9), scaleY: Math.max(0.01, 1 - p * 0.9), opacity: 1 - p};
 };
 
-/** سقوط: Fall Out */
-export const fallOut = (t: number, distance = 300, easing: EasingName = 'easeInQuad'): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  return {...identityTransform(), opacity: 1 - p * p, y: distance * p, rotation: p * 0.2};
+/** 21. دوران انتقالي / Spin Transition */
+export const spinTransition = (t: number): Transform => ({
+  ...identity(),
+  rotation: t * Math.PI * 2,
+  scaleX: 1 + Math.sin(t * Math.PI) * 0.3,
+  scaleY: 1 + Math.sin(t * Math.PI) * 0.3,
+});
+
+// ============================================================================
+// 4) حركات مستمرة وإيقاعية (20 من الأطلس)
+// هذه تأخذ `frame` المطلق أو زمنًا مستمرًا لأنها لا تنتهي.
+// ============================================================================
+
+/** 1. نبض / Pulse */
+export const pulse = (time: number, speed = 0.1, intensity = 0.08): Transform => {
+  const s = 1 + Math.sin(time * speed) * intensity;
+  return {...identity(), scaleX: s, scaleY: s};
 };
 
-/** ذوبان: يغطي Melt, Evaporate */
-export const meltOut = (t: number, evaporate = false): Transform => {
-  const p = easeInCubic(clamp01(t));
+/** 2. اهتزاز / Shake — يحتاج بذرة عشوائية ثابتة، نمرر قيمة عشوائية */
+export const shake = (time: number, intensity = 4, randX: number, randY: number): Transform => ({
+  ...identity(),
+  x: (randX - 0.5) * 2 * intensity,
+  y: (randY - 0.5) * 2 * intensity,
+});
+
+/** 3. طفو / Float */
+export const float = (time: number, speed = 0.05, amplitude = 10): Transform => ({
+  ...identity(),
+  y: Math.sin(time * speed) * amplitude,
+});
+
+/** 4. دوران مستمر / Continuous Rotation */
+export const continuousRotation = (time: number, speed = 0.02): Transform => ({
+  ...identity(),
+  rotation: time * speed,
+});
+
+/** 5. تموّج / Wave — يضيف إزاحة رأسية دورية */
+export const wave = (time: number, speed = 0.1, amplitude = 5): Transform => ({
+  ...identity(),
+  y: Math.sin(time * speed) * amplitude,
+  rotation: Math.sin(time * speed * 0.5) * 0.03,
+});
+
+/** 6. تنفس / Breath */
+export const breath = (time: number, speed = 0.02): Transform => ({
+  ...identity(),
+  scaleX: 1 + Math.sin(time * speed) * 0.03,
+  scaleY: 1 + Math.sin(time * speed) * 0.03,
+  opacity: 0.85 + Math.sin(time * speed) * 0.15,
+});
+
+/** 10. أرجحة بندول / Swing */
+export const swing = (time: number, speed = 0.06, amplitude = 0.15): Transform => ({
+  ...identity(),
+  rotation: Math.sin(time * speed) * amplitude,
+});
+
+/** 12. مدار / Orbit — عنصر يدور حول مركز */
+export const orbit = (time: number, radius: number, speed = 0.02): Transform => {
+  const a = time * speed;
+  return {...identity(), x: Math.cos(a) * radius, y: Math.sin(a) * radius};
+};
+
+// ============================================================================
+// 5) حركات الضرب والتأثير اللحظي (50 من الأطلس)
+// ============================================================================
+
+/** 1. نبضة قوية / Pop (طبّق easeOutBack على t) */
+export const pop = (t: number): Transform => ({
+  ...identity(),
+  scaleX: Math.max(0.01, t),
+  scaleY: Math.max(0.01, t),
+});
+
+/** 2. صدمة موجية / Shockwave — يعيد نصف قطر الحلقة المتسعة */
+export const shockwave = (t: number, maxRadius = 200): {radius: number; opacity: number; width: number} => {
+  const p = clamp01(t);
   return {
-    ...identityTransform(), opacity: 1 - p,
-    y: evaporate ? -60 * p : 40 * p,
-    scaleY: 1 - p * 0.3, blur: p * 8,
+    radius: maxRadius * (1 - Math.pow(1 - p, 3)),
+    opacity: 1 - p,
+    width: 8 * (1 - p),
   };
 };
 
-// ============================================================================
-// الحركات المستمرة / الإيقاعية (20)
-// هذه تأخذ `frame` المطلق لأنها لا تنتهي
-// ============================================================================
+/** 4. وميض أبيض / Flash — يعيد شدة الوميض (0..1) */
+export const flash = (t: number, intensity = 1): number =>
+  Math.max(0, 1 - t * 3) * intensity;
 
-/** نبض: يغطي Pulse, Heartbeat, Glow Pulse */
-export const pulse = (frame: number, speed = 0.1, intensity = 0.08): Transform => {
-  const s = 1 + Math.sin(frame * speed) * intensity;
-  return {...identityTransform(), scaleX: s, scaleY: s};
-};
-
-/** طفو: يغطي Float, Bob */
-export const float = (frame: number, speed = 0.05, amplitude = 10): Transform => {
-  return {...identityTransform(), y: Math.sin(frame * speed) * amplitude};
-};
-
-/** دوران مستمر */
-export const continuousRotation = (frame: number, speed = 0.02): Transform => {
-  return {...identityTransform(), rotation: frame * speed};
-};
-
-/** تموّج: يغطي Wave, Wobble */
-export const wave = (frame: number, speed = 0.1, amplitude = 5): Transform => {
-  return {...identityTransform(), y: Math.sin(frame * speed) * amplitude, rotation: Math.sin(frame * speed * 0.5) * 0.03};
-};
-
-/** تنفس: تكبير بطيء جداً مع شفافية */
-export const breath = (frame: number, speed = 0.02): Transform => {
-  const s = 1 + Math.sin(frame * speed) * 0.03;
-  return {...identityTransform(), scaleX: s, scaleY: s, opacity: 0.85 + Math.sin(frame * speed) * 0.15};
-};
-
-/** أرجحة بندول */
-export const swing = (frame: number, speed = 0.06, amplitude = 0.15): Transform => {
-  return {...identityTransform(), rotation: Math.sin(frame * speed) * amplitude};
-};
-
-/** اهتزاز: يغطي Shake, Jitter */
-export const shake = (frame: number, seed: string, intensity = 4): Transform => {
-  // استخدام random بالبذرة بدل Math.random
-  const x = (random(`${seed}x${Math.floor(frame / 2)}`) - 0.5) * 2 * intensity;
-  const y = (random(`${seed}y${Math.floor(frame / 2)}`) - 0.5) * 2 * intensity;
-  return {...identityTransform(), x, y};
-};
-
-/** مدار: عنصر يدور حول مركز */
-export const orbit = (frame: number, radius: number, speed = 0.02): Transform => {
-  const a = frame * speed;
-  return {...identityTransform(), x: Math.cos(a) * radius, y: Math.sin(a) * radius};
-};
-
-// ============================================================================
-// حركات الضرب والتأثير اللحظي (50)
-// ============================================================================
-
-/** نبضة قوية: Pop */
-export const pop = (t: number): Transform => {
-  const p = easeOutBack(clamp01(t));
-  return {...identityTransform(), scaleX: p, scaleY: p};
-};
-
-/** صدمة موجية: تعيد نصف قطر الحلقة المتسعة */
-export const shockwave = (t: number, maxRadius = 200): {radius: number; opacity: number; width: number} => {
-  const p = easeOutExpo(clamp01(t));
-  return {radius: maxRadius * p, opacity: 1 - p, width: 8 * (1 - p)};
-};
-
-/** وميض: يغطي Flash, Strobe */
-export const flash = (t: number, intensity = 1): number => {
-  return Math.max(0, 1 - t * 3) * intensity;
-};
-
-/** زوم لكمة: Punch Zoom */
+/** 9. زوم لكمة / Punch Zoom */
 export const punchZoom = (t: number, amount = 1.12): Transform => {
-  const p = easeOutExpo(clamp01(t));
-  const s = 1 + (amount - 1) * (1 - Math.abs(p * 2 - 1));
-  return {...identityTransform(), scaleX: s, scaleY: s};
+  const p = clamp01(t);
+  const s = 1 + (amount - 1) * Math.sin(p * Math.PI);
+  return {...identity(), scaleX: s, scaleY: s};
 };
 
-/** اهتزاز كاميرا: يغطي Camera Shake, Violent Shake */
-export const cameraShake = (frame: number, seed: string, intensity = 8, decay = 0.9): Transform => {
-  const t = frame;
-  const damp = Math.pow(decay, t);
-  const x = (random(`${seed}cx${Math.floor(t)}`) - 0.5) * 2 * intensity * damp;
-  const y = (random(`${seed}cy${Math.floor(t)}`) - 0.5) * 2 * intensity * damp;
-  const r = (random(`${seed}cr${Math.floor(t)}`) - 0.5) * 0.02 * damp;
-  return {...identityTransform(), x, y, rotation: r};
-};
-
-/** ختم: يغطي Stamp, Slam Down */
+/** 16. ختم / Stamp (طبّق مزيج easeIn ثم bounce على t) */
 export const stamp = (t: number, dropHeight = 200): Transform => {
-  // سقوط سريع ثم ارتداد بسيط
-  const fall = easeInCubic(clamp01(t / 0.5));
-  const bounce = t > 0.5 ? easeOutBounce((t - 0.5) / 0.5) : 0;
+  const fall = clamp01(t / 0.5);
+  const bounce = t > 0.5 ? clamp01((t - 0.5) / 0.5) : 0;
   const y = -dropHeight * (1 - fall) + (t > 0.5 ? -10 * (1 - bounce) : 0);
   const squash = t > 0.45 && t < 0.6 ? 0.8 : 1;
-  return {...identityTransform(), opacity: clamp01(t * 3), y, scaleY: squash, scaleX: 2 - squash};
+  return {...identity(), opacity: clamp01(t * 3), y, scaleY: squash, scaleX: 2 - squash};
 };
 
-/** ارتداد مرن: Elastic Snap */
-export const elasticSnap = (t: number): Transform => {
-  const p = easeOutElastic(clamp01(t));
-  return {...identityTransform(), scaleX: p, scaleY: p};
-};
+/** 7. ارتداد مرن / Elastic Snap (طبّق elasticOut على t) */
+export const elasticSnap = (t: number): Transform => ({
+  ...identity(),
+  scaleX: Math.max(0.01, t),
+  scaleY: Math.max(0.01, t),
+});
 
 // ============================================================================
-// حركات النصوص (50)
+// 6) حركات النصوص (50 من الأطلس)
 // ============================================================================
 
-/** حساب تأخير كل عنصر في تتابع (Stagger / Cascade) */
-export const staggerDelay = (index: number, gap = 3, wave = false): number => {
-  return index * gap;
-};
+/** حساب تأخير تتابع / Stagger (مبدأ: فارق 40-100ms بين العناصر) */
+export const staggerDelay = (index: number, gapFrames = 3): number => index * gapFrames;
 
-/** كلمة كلمة / حرف حرف: يعيد تحول كل حرف */
-export const charByChar = (
-  frame: number,
-  charIndex: number,
-  startFrame: number,
-  gap: number,
+/** 1-2. كلمة كلمة / حرف حرف — يضيف تحولاً لكل عنصر نصي */
+export const textElement = (
+  localT: number,
   style: 'rise'|'pop'|'fade'|'bounce',
-  fps: number
 ): Transform => {
-  const local = frame - startFrame - charIndex * gap;
-  if (local < 0) return {...identityTransform(), opacity: 0};
-  const t = clamp01(local / 12);
-  if (style === 'rise') return slideIn(t, 'bottom', 40, 'easeOutCubic');
-  if (style === 'pop') return scaleIn(t, 0, 0.15, 'easeOutBack');
-  if (style === 'fade') return {...identityTransform(), opacity: easeOutCubic(t)};
+  const t = clamp01(localT);
+  if (style === 'rise') return slideIn(t, 'bottom', 40);
+  if (style === 'pop') return popIn(t);
+  if (style === 'fade') return fadeIn(t);
   if (style === 'bounce') return bounceIn(t, 60);
-  return {...identityTransform(), opacity: t};
+  return fadeIn(t);
 };
 
-/** آلة كاتبة: يعيد عدد الحروف الظاهرة */
-export const typewriter = (frame: number, startFrame: number, charsPerFrame = 0.5, totalChars: number): number => {
-  const elapsed = Math.max(0, frame - startFrame);
-  return Math.min(totalChars, Math.floor(elapsed * charsPerFrame));
-};
+/** 8. آلة كاتبة / Typewriter — يعيد عدد الحروف الظاهرة */
+export const typewriter = (elapsedFrames: number, charsPerFrame = 0.5, totalChars: number): number =>
+  Math.min(totalChars, Math.floor(Math.max(0, elapsedFrames) * charsPerFrame));
 
-/** عداد أرقام: يعيد القيمة الحالية */
+/** 37. عداد أرقام / Counter Roll — يعيد القيمة الحالية */
 export const counterRoll = (
-  frame: number,
-  startFrame: number,
-  duration: number,
+  t: number,
   from: number,
   to: number,
-  easing: EasingName = 'easeOutExpo'
-): number => {
-  const t = clamp01((frame - startFrame) / duration);
-  const p = applyEasing(t, easing);
-  return from + (to - from) * p;
-};
+): number => from + (to - from) * clamp01(t);
 
-/** نص موجي: يعيد إزاحة كل حرف */
-export const waveText = (frame: number, charIndex: number, speed = 0.15, amplitude = 8): number => {
-  return Math.sin(frame * speed + charIndex * 0.5) * amplitude;
-};
+/** 13. نص موجي / Wave Text — يضيف إزاحة رأسية لكل حرف */
+export const waveText = (time: number, charIndex: number, speed = 0.15, amplitude = 8): number =>
+  Math.sin(time * speed + charIndex * 0.5) * amplitude;
 
 // ============================================================================
-// الانتقالات بين المشاهد (50)
-// تُطبَّق على مستوى المشهد كاملاً
-// ============================================================================
-
-/** ذوبان متقاطع: يعيد شفافية المشهد */
-export const crossDissolve = (t: number, direction: 'in'|'out'): number => {
-  return direction === 'in' ? easeInOutSine(clamp01(t)) : 1 - easeInOutSine(clamp01(t));
-};
-
-/** مسح: يعيد موضع حافة المسح كنسبة من عرض المشهد */
-export const wipe = (t: number, easing: EasingName = 'easeInOutCubic'): number => {
-  return applyEasing(clamp01(t), easing);
-};
-
-/** زوم انتقالي */
-export const zoomTransition = (t: number, direction: 'in'|'out', easing: EasingName = 'easeInExpo'): Transform => {
-  const p = applyEasing(clamp01(t), easing);
-  const s = direction === 'in' ? 1 + p * 3 : Math.max(0.01, 1 - p * 0.9);
-  return {...identityTransform(), scaleX: s, scaleY: s, opacity: direction === 'out' ? 1 - p : 1};
-};
-
-/** قزحية: يعيد نصف قطر الدائرة الكاشفة كنسبة */
-export const iris = (t: number, direction: 'in'|'out', easing: EasingName = 'easeInOutQuad'): number => {
-  const p = applyEasing(clamp01(t), easing);
-  return direction === 'in' ? p : 1 - p;
-};
-
-// ============================================================================
-// مُعرّف الحركة الشامل: يسمح بتطبيق أي حركة بالاسم
+// فهرس موحّد للحركات الجاهزة بالاسم
 // ============================================================================
 export type MotionPreset =
   | 'fadeIn' | 'slideInLeft' | 'slideInRight' | 'slideInTop' | 'slideInBottom'
   | 'zoomIn' | 'popIn' | 'bounceIn' | 'spinIn' | 'elasticIn'
   | 'flipInX' | 'flipInY' | 'stretchInX' | 'blurIn'
   | 'fadeOut' | 'slideOutLeft' | 'slideOutRight' | 'shrinkOut' | 'fallOut'
-  | 'pulse' | 'float' | 'breath' | 'wave' | 'swing';
+  | 'pulse' | 'float' | 'breath' | 'wave' | 'swing' | 'pop';
 
-/**
- * تطبيق حركة جاهزة بالاسم على تقدم معيّن
- */
-export const applyMotion = (preset: MotionPreset, t: number, frame = 0): Transform => {
+/** تطبيق حركة جاهزة بالاسم على تقدم معيّن */
+export const applyMotion = (preset: MotionPreset, t: number, time = 0): Transform => {
   switch (preset) {
-    case 'fadeIn': return {...identityTransform(), opacity: applyEasing(clamp01(t), 'easeOutQuad')};
+    case 'fadeIn': return fadeIn(t);
     case 'slideInLeft': return slideIn(t, 'left');
     case 'slideInRight': return slideIn(t, 'right');
     case 'slideInTop': return slideIn(t, 'top');
     case 'slideInBottom': return slideIn(t, 'bottom');
-    case 'zoomIn': return scaleIn(t, 0, 0, 'easeOutExpo');
-    case 'popIn': return scaleIn(t, 0, 0.2, 'easeOutBack');
+    case 'zoomIn': return zoomIn(t);
+    case 'popIn': return popIn(t);
     case 'bounceIn': return bounceIn(t);
-    case 'spinIn': return rotateIn(t, 1, true);
+    case 'spinIn': return spinIn(t);
     case 'elasticIn': return elasticIn(t);
     case 'flipInX': return flipIn(t, 'x');
     case 'flipInY': return flipIn(t, 'y');
@@ -431,20 +422,12 @@ export const applyMotion = (preset: MotionPreset, t: number, frame = 0): Transfo
     case 'slideOutRight': return slideOut(t, 'right');
     case 'shrinkOut': return shrinkOut(t);
     case 'fallOut': return fallOut(t);
-    case 'pulse': return pulse(frame);
-    case 'float': return float(frame);
-    case 'breath': return breath(frame);
-    case 'wave': return wave(frame);
-    case 'swing': return swing(frame);
-    default: return identityTransform();
+    case 'pulse': return pulse(time);
+    case 'float': return float(time);
+    case 'breath': return breath(time);
+    case 'wave': return wave(time);
+    case 'swing': return swing(time);
+    case 'pop': return pop(t);
+    default: return identity();
   }
 };
-
-/**
- * تحويل Transform إلى سلسلة style لتطبيقه على عنصر DOM
- */
-export const transformToStyle = (tr: Transform): React.CSSProperties => ({
-  opacity: tr.opacity,
-  transform: `translate(${tr.x}px, ${tr.y}px) scale(${tr.scaleX}, ${tr.scaleY}) rotate(${tr.rotation}rad)`,
-  filter: tr.blur > 0.1 ? `blur(${tr.blur}px)` : undefined,
-});
