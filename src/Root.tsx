@@ -7,12 +7,14 @@ import {Notebook} from './Notebook';
 import {AITools} from './AITools';
 import {Showcase} from './Showcase';
 import {KitShowcase} from './KitShowcase';
+import {KitTest} from './KitTest';
 import {EngineScene} from './EngineScene';
 import {Smoke} from './Smoke';
 
 export const RemotionRoot: React.FC = () => (
   <>
     <Composition id="Main" component={Film} durationInFrames={750} fps={30} width={1080} height={1920} />
+    <Composition id="KitTest" component={KitTest} durationInFrames={600} fps={30} width={1080} height={1920} />
     <Composition id="KitShowcase" component={KitShowcase} durationInFrames={900} fps={30} width={1080} height={1920} />
     <Composition id="Blueprint" component={Blueprint} durationInFrames={750} fps={30} width={1080} height={1920} />
     <Composition id="Workshop" component={Workshop} durationInFrames={750} fps={30} width={1080} height={1920} />
