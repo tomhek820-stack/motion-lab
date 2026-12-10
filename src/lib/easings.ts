@@ -200,3 +200,11 @@ export const blendEasings = (
     return blendPoint + easings[endEasing]((x - blendPoint) / (1 - blendPoint)) * (1 - blendPoint);
   }
 };
+
+/**
+ * تطبيق منحنى مع تقييد القيمة بين 0 و1 (لمنع التجاوز)
+ */
+export const clampEasing = (x: number, easing: EasingName): number => {
+  const result = easings[easing](x);
+  return Math.max(0, Math.min(1, result));
+};

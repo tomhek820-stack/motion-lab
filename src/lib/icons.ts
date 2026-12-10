@@ -1,13 +1,10 @@
 /**
  * مكتبة الأيقونات الشاملة - تغطي الفئات العشر من الأطلس
- * وسائط - واجهات - اتصال - أشخاص - أعمال - وقت - ملفات - أدوات - اتجاهات - طبيعة
- * كل أيقونة ترسم بتقدم (progress) للرسوم المتحركة
  */
 
 import {shapes} from './shapes';
 
 const PI2 = Math.PI * 2;
-
 type DrawCtx = CanvasRenderingContext2D;
 
 // ============================================================================
@@ -62,13 +59,11 @@ export const volume = (ctx: DrawCtx, x: number, y: number, s: number, p: number,
   if (p <= 0) return;
   ctx.strokeStyle = color; ctx.lineWidth = s * 0.08; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.globalAlpha = Math.min(1, p * 1.5);
-  // مكبر
   ctx.beginPath();
   ctx.moveTo(x - s*0.3, y - s*0.12); ctx.lineTo(x - s*0.15, y - s*0.12);
   ctx.lineTo(x + s*0.05, y - s*0.3); ctx.lineTo(x + s*0.05, y + s*0.3);
   ctx.lineTo(x - s*0.15, y + s*0.12); ctx.lineTo(x - s*0.3, y + s*0.12);
   ctx.closePath(); ctx.stroke();
-  // موجات
   if (p > 0.6) {
     const wp = (p - 0.6) / 0.4;
     ctx.beginPath(); ctx.arc(x + s*0.1, y, s*0.2, -Math.PI*0.3*wp, Math.PI*0.3*wp); ctx.stroke();
@@ -81,9 +76,7 @@ export const mic = (ctx: DrawCtx, x: number, y: number, s: number, p: number, co
   if (p <= 0) return;
   ctx.strokeStyle = color; ctx.lineWidth = s * 0.08; ctx.lineCap = 'round';
   ctx.globalAlpha = Math.min(1, p * 1.5);
-  // الكبسولة
   shapes.roundedRect(ctx, x, y - s*0.15, s*0.25, s*0.4, s*0.12, p, color, s*0.08);
-  // القوس
   if (p > 0.5) {
     ctx.beginPath(); ctx.arc(x, y - s*0.05, s*0.3, Math.PI*0.1, Math.PI*0.9); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x, y + s*0.25); ctx.lineTo(x, y + s*0.4); ctx.stroke();
@@ -142,11 +135,9 @@ export const home = (ctx: DrawCtx, x: number, y: number, s: number, p: number, c
   if (p <= 0) return;
   ctx.strokeStyle = color; ctx.lineWidth = s*0.08; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.globalAlpha = Math.min(1, p * 1.5);
-  // سقف
   ctx.beginPath();
   ctx.moveTo(x - s*0.4, y); ctx.lineTo(x, y - s*0.35); ctx.lineTo(x + s*0.4, y);
   ctx.stroke();
-  // جسم
   if (p > 0.4) {
     ctx.strokeRect(x - s*0.3, y, s*0.6, s*0.35);
   }
@@ -200,9 +191,14 @@ export const bell = (ctx: DrawCtx, x: number, y: number, s: number, p: number, c
   ctx.strokeStyle = color; ctx.lineWidth = s*0.08; ctx.lineCap = 'round';
   ctx.globalAlpha = Math.min(1, p * 1.5);
   ctx.beginPath();
-  ctx.moveTo(x - s*0.3, y + s*0.2);
+  ctx.moveTo(x - s*0.3, y + s*0.15);
   ctx.bezierCurveTo(x - s*0.3, y - s*0.1, x - s*0.25, y - s*0.35, x, y - s*0.35);
-  ctx.bezierCurveTo(x + s*0.25, y - s*0.35, x + s*0.3, y - s*0.1, x + s*0.3, y + s*0.2);
+  ctx.bezierCurveTo(x + s*0.25, y - s*0.35, x + s*0.3, y - s*0.1, x + s*0.3, y + s*0.15);
+  ctx.stroke();
+  // القاعدة السفلية الأفقية
+  ctx.beginPath();
+  ctx.moveTo(x - s*0.35, y + s*0.15);
+  ctx.lineTo(x + s*0.35, y + s*0.15);
   ctx.stroke();
   if (p > 0.6) {
     ctx.beginPath(); ctx.arc(x, y + s*0.3, s*0.08, 0, PI2); ctx.stroke();
@@ -293,9 +289,7 @@ export const clock = (ctx: DrawCtx, x: number, y: number, s: number, p: number, 
   if (p > 0.5) {
     const hp = (p - 0.5) / 0.5;
     ctx.strokeStyle = color; ctx.lineWidth = s*0.06; ctx.lineCap = 'round'; ctx.globalAlpha = hp;
-    // عقرب الساعة
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - s*0.2 * hp); ctx.stroke();
-    // عقرب الدقائق
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + s*0.25 * hp, y); ctx.stroke();
     ctx.globalAlpha = 1;
   }
@@ -353,30 +347,81 @@ export const fileIcon = (ctx: DrawCtx, x: number, y: number, s: number, p: numbe
   ctx.globalAlpha = 1;
 };
 
+/** أيقونة التنزيل مع رأس السهم */
 export const download = (ctx: DrawCtx, x: number, y: number, s: number, p: number, color: string) => {
-  shapes.arrow(ctx, x, y - s*0.1, s*0.6, 'down', p, color, s*0.08);
-  if (p > 0.7) {
-    ctx.strokeStyle = color; ctx.lineWidth = s*0.08; ctx.lineCap = 'round';
-    ctx.globalAlpha = (p - 0.7) / 0.3;
-    ctx.beginPath(); ctx.moveTo(x - s*0.3, y + s*0.35); ctx.lineTo(x + s*0.3, y + s*0.35); ctx.stroke();
-    ctx.globalAlpha = 1;
+  if (p <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = s * 0.08; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  
+  // سهم لأسفل
+  const arrowP = Math.min(1, p * 1.5);
+  ctx.globalAlpha = arrowP;
+  ctx.beginPath();
+  ctx.moveTo(x, y - s * 0.3);
+  ctx.lineTo(x, y - s * 0.3 + s * 0.5 * arrowP);
+  ctx.stroke();
+  
+  // رأس السهم
+  if (arrowP > 0.6) {
+    const hp = (arrowP - 0.6) / 0.4;
+    const headSize = s * 0.18;
+    ctx.beginPath();
+    ctx.moveTo(x - headSize * hp, y + s * 0.2 - headSize * hp);
+    ctx.lineTo(x, y + s * 0.2);
+    ctx.lineTo(x + headSize * hp, y + s * 0.2 - headSize * hp);
+    ctx.stroke();
   }
+  
+  // خط أفقي
+  if (p > 0.7) {
+    const lp = (p - 0.7) / 0.3;
+    ctx.globalAlpha = lp;
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.3, y + s * 0.35);
+    ctx.lineTo(x + s * 0.3, y + s * 0.35);
+    ctx.stroke();
+  }
+  
+  ctx.globalAlpha = 1;
 };
 
 export const upload = (ctx: DrawCtx, x: number, y: number, s: number, p: number, color: string) => {
-  shapes.arrow(ctx, x, y - s*0.1, s*0.6, 'up', p, color, s*0.08);
-  if (p > 0.7) {
-    ctx.strokeStyle = color; ctx.lineWidth = s*0.08; ctx.lineCap = 'round';
-    ctx.globalAlpha = (p - 0.7) / 0.3;
-    ctx.beginPath(); ctx.moveTo(x - s*0.3, y + s*0.35); ctx.lineTo(x + s*0.3, y + s*0.35); ctx.stroke();
-    ctx.globalAlpha = 1;
+  if (p <= 0) return;
+  ctx.strokeStyle = color; ctx.lineWidth = s * 0.08; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  
+  const arrowP = Math.min(1, p * 1.5);
+  ctx.globalAlpha = arrowP;
+  ctx.beginPath();
+  ctx.moveTo(x, y + s * 0.2);
+  ctx.lineTo(x, y + s * 0.2 - s * 0.5 * arrowP);
+  ctx.stroke();
+  
+  if (arrowP > 0.6) {
+    const hp = (arrowP - 0.6) / 0.4;
+    const headSize = s * 0.18;
+    ctx.beginPath();
+    ctx.moveTo(x - headSize * hp, y - s * 0.15 + headSize * hp);
+    ctx.lineTo(x, y - s * 0.15);
+    ctx.lineTo(x + headSize * hp, y - s * 0.15 + headSize * hp);
+    ctx.stroke();
   }
+  
+  if (p > 0.7) {
+    const lp = (p - 0.7) / 0.3;
+    ctx.globalAlpha = lp;
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.3, y + s * 0.35);
+    ctx.lineTo(x + s * 0.3, y + s * 0.35);
+    ctx.stroke();
+  }
+  
+  ctx.globalAlpha = 1;
 };
 
 export const cloud = (ctx: DrawCtx, x: number, y: number, s: number, p: number, color: string) => {
   shapes.cloud(ctx, x, y, s * 0.8, p, color, s * 0.07);
 };
 
+/** أيقونة القفل مع ثقب المفتاح */
 export const lock = (ctx: DrawCtx, x: number, y: number, s: number, p: number, color: string) => {
   if (p <= 0) return;
   shapes.roundedRect(ctx, x, y + s*0.1, s*0.5, s*0.45, s*0.06, p, color, s*0.08);
@@ -384,6 +429,9 @@ export const lock = (ctx: DrawCtx, x: number, y: number, s: number, p: number, c
     ctx.strokeStyle = color; ctx.lineWidth = s*0.08; ctx.lineCap = 'round';
     ctx.globalAlpha = (p - 0.5) / 0.5;
     ctx.beginPath(); ctx.arc(x, y - s*0.1, s*0.18, Math.PI, 0); ctx.stroke();
+    // ثقب المفتاح
+    ctx.beginPath(); ctx.arc(x, y + s*0.15, s*0.06, 0, PI2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y + s*0.15); ctx.lineTo(x, y + s*0.28); ctx.stroke();
     ctx.globalAlpha = 1;
   }
 };
@@ -489,29 +537,16 @@ export const globe = (ctx: DrawCtx, x: number, y: number, s: number, p: number, 
   }
 };
 
-// ============================================================================
-// تصدير جميع الأيقونات
-// ============================================================================
 export const icons = {
-  // وسائط
   play, pause, stop, record, volume, mic, camera,
-  // واجهات
   menu, settings, search, home, close, add,
-  // اتصال
   phone, message, mail, bell,
-  // أشخاص
   user, group, heart, starIcon,
-  // أعمال
   chart, money, cart,
-  // وقت
   clock, calendar, hourglass,
-  // ملفات
   folder, fileIcon, download, upload, cloud, lock,
-  // أدوات
   gearIcon, wrench, pen, lightbulb,
-  // اتجاهات
   arrowUp, arrowDown, arrowLeft, arrowRight, refresh,
-  // طبيعة
   sun, moon, lightning, cloudNature, leafNature, globe,
 };
 

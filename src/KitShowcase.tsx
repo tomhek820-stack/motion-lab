@@ -1,3 +1,4 @@
+import {clampEasing} from './lib/easings';
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {AbsoluteFill, continueRender, delayRender, interpolate, random, useCurrentFrame, useVideoConfig} from 'remotion';
 import {loadFont} from '@remotion/google-fonts/Cairo';
@@ -105,7 +106,7 @@ export const KitShowcase: React.FC = () => {
         ctx.lineCap = 'round';
         ctx.beginPath();
         for (let t = 0; t <= 1; t += 0.02) {
-          const v = easings[e.name](t);
+          const v = clampEasing(t, e.name);
           const px = gx + t * gw;
           const py = gy + gh - v * gh;
           if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
@@ -115,7 +116,7 @@ export const KitShowcase: React.FC = () => {
         // نقطة متحركة على المنحنى
         const moveT = Math.max(0, Math.min(1, (local - delay - 10) / 60));
         if (moveT > 0) {
-          const mv = easings[e.name](moveT);
+          const mv = clampEasing(moveT, e.name);
           const mpx = gx + moveT * gw;
           const mpy = gy + gh - mv * gh;
           ctx.fillStyle = '#F8FAFC';
