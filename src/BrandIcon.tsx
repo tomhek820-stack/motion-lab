@@ -2,13 +2,19 @@ import React from 'react';
 import {interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import * as icons from 'simple-icons';
 
-// خريطة ربط صارمة لأسماء الأيقونات في مكتبة simple-icons
+// خريطة ربط دقيقة بأسماء الأيقونات في simple-icons (انتبه لأحرف Capital)
 const BRAND_MAPPING: Record<string, keyof typeof icons> = {
   chatgpt: 'siOpenai',
-  stablediffusion: 'siStablediffusion',
-  whisper: 'siLinux', // يمثل الطبيعة مفتوحة المصدر والمحلية
+  stablediffusion: 'siStableDiffusion', // تم تصحيح الحرف الكبير D
+  whisper: 'siLinux',
   huggingface: 'siHuggingface',
   ollama: 'siOllama',
+};
+
+// نظام احتياطي مضمون 100%: إذا فشل أي اسم، نعرض أيقونة استفهام بدلاً من انهيار الفيديو
+const FALLBACK_ICON = {
+  path: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z",
+  hex: "94A3B8"
 };
 
 interface BrandIconProps {
@@ -33,11 +39,12 @@ export const BrandIcon: React.FC<BrandIconProps> = ({ brandKey, color, size = 18
   });
 
   const iconName = BRAND_MAPPING[brandKey];
-  const iconData = iconName ? icons[iconName] : null;
+  const iconData = iconName ? icons[iconName] : undefined;
 
-  // نظام احتياطي: إذا فشلت الأيقونة الرسمية، نعرض أيقونة "ترس" كخطة بديلة لمنع الفراغ
-  const finalIconData = iconData && 'path' in iconData ? iconData : icons.siGear;
-  const svgColor = color || (finalIconData as any).hex ? `#${(finalIconData as any).hex}` : '#ffffff';
+  // الحماية المطلقة: استخدم الأيقونة الرسمية، أو الاحتياطية إذا فشلت
+  const finalIconData = (iconData && 'path' in iconData) ? iconData : FALLBACK_ICON;
+  const finalHex = (finalIconData as any).hex || "94A3B8";
+  const svgColor = color || `#${finalHex}`;
 
   return (
     <div style={{
