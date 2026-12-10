@@ -12,7 +12,6 @@ const BG = '#0A0E1A';
 const CYAN = '#38BDF8';
 const AMBER = '#FBBF24';
 const GREEN = '#4ADE80';
-const VIOLET = '#A78BFA';
 const WHITE = '#F1F5F9';
 
 export const KitTest: React.FC = () => {
@@ -33,35 +32,33 @@ export const KitTest: React.FC = () => {
     // ===== المشهد 1: منحنيات التسارع (0-5s) =====
     if (frame < 150) {
       const localFrame = frame;
-      const easingNames: EasingName[] = ['easeOutCubic', 'easeOutBack', 'easeOutElastic'];
+      // الأسماء الصحيحة المطابقة للمكتبة
+      const easingNames: EasingName[] = ['easeOutCubic', 'easeOutBack', 'elasticOut'];
       const colors = [CYAN, AMBER, GREEN];
       const labels = ['Ease Out Cubic', 'Ease Out Back', 'Elastic Out'];
 
-      // العنوان
       ctx.fillStyle = WHITE;
       ctx.font = `900 64px ${fontFamily}`;
       ctx.textAlign = 'center';
       ctx.fillText('منحنيات التسارع', width / 2, 120);
 
-      // رسم المنحنيات
       easingNames.forEach((name, i) => {
         const cx = width / 2;
         const cy = 300 + i * 280;
         const boxW = 600;
         const boxH = 200;
 
-        // صندوق
         ctx.strokeStyle = 'rgba(148,163,184,0.3)';
         ctx.lineWidth = 2;
         ctx.strokeRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH);
 
-        // منحنى
         ctx.strokeStyle = colors[i];
         ctx.lineWidth = 4;
         ctx.lineCap = 'round';
         ctx.beginPath();
         for (let t = 0; t <= 1; t += 0.02) {
-          const v = easings[name](t);
+          const easingFn = easings[name];
+          const v = easingFn ? easingFn(t) : t; // حماية احتياطية
           const px = cx - boxW / 2 + t * boxW;
           const py = cy + boxH / 2 - v * boxH;
           if (t === 0) ctx.moveTo(px, py);
@@ -69,9 +66,9 @@ export const KitTest: React.FC = () => {
         }
         ctx.stroke();
 
-        // نقطة متحركة
         const moveT = Math.min(1, localFrame / 120);
-        const mv = easings[name](moveT);
+        const easingFn = easings[name];
+        const mv = easingFn ? easingFn(moveT) : moveT;
         const mpx = cx - boxW / 2 + moveT * boxW;
         const mpy = cy + boxH / 2 - mv * boxH;
         ctx.fillStyle = WHITE;
@@ -79,7 +76,6 @@ export const KitTest: React.FC = () => {
         ctx.arc(mpx, mpy, 10, 0, Math.PI * 2);
         ctx.fill();
 
-        // اسم المنحنى
         ctx.fillStyle = colors[i];
         ctx.font = `700 36px ${fontFamily}`;
         ctx.textAlign = 'center';
